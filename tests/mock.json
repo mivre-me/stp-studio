@@ -1,0 +1,5 @@
+{"title":"เสียงเคาะจากชั้นที่ไม่มีอยู่จริง","youtube_title":"ทดสอบ","description":"ทดสอบ","tags":["ผี"],"thumbnail_text":"อย่าเปิดประตู","thumbnail_shot":2,
+"shots":[
+{"image_prompt":"a","character":true,"focus":[0.5,0.43],"sfx":"knock","lines":[{"who":"narrator","text":"ตึกนี้มีแค่เจ็ดชั้น แต่ทุกคืนตอนตีสาม ลิฟต์จะจอดที่ชั้นแปด","style":"low"}]},
+{"image_prompt":"b","character":true,"focus":[0.5,0.43],"sfx":"heartbeat","lines":[{"who":"narrator","text":"โทบี้ยืนนิ่งอยู่หน้าประตูลิฟต์ ไฟฉายในมือสั่นจนแสงเต้นไปทั่วผนัง กลิ่นสีเก่ากับฝุ่นชื้นลอยออกมาจากช่องแคบๆ ระหว่างบานประตู เขานับเลขชั้นซ้ำอีกรอบ เจ็ด แล้วก็แปด","style":"slow"},{"who":"toby","text":"ไม่จริงน่า เมื่อกี้มันยังไม่มีเลขนี้เลย","style":"whisper"}]},
+{"image_prompt":"c","character":false,"focus":[0.5,0.4],"sfx":"boom","lines":[{"who":"narrator","text":"แล้วเสียงเคาะก็ดังขึ้น จากข้างในลิฟต์","style":"slow"}]}]}

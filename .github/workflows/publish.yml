@@ -1,0 +1,27 @@
+name: เผยแพร่
+on:
+  workflow_dispatch:
+    inputs:
+      clip: {description: "รหัสคลิป", required: true}
+      action: {description: "public, unlisted, private, reject", required: true}
+permissions: {contents: write}
+concurrency: {group: publish}
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      STP_CLIP: ${{ inputs.clip }}
+      STP_ACTION: ${{ inputs.action }}
+      YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+      YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+      YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: ส่งคลิป
+        run: |
+          pip install -q requests
+          python -m engine.publish
