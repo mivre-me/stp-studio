@@ -40,6 +40,7 @@ ol{list-style:none;margin:8px 0 0;padding:0}li{padding:4px 0;color:var(--dim)}li
   <div><label for="length">ความยาว</label><select id="length"><option value="test">ลองสั้นๆ 40 วิ</option><option value="short">3 นาที</option><option value="medium">6 นาที</option><option value="long">10 นาที</option></select></div>
   <div><label for="voice">เสียงเล่า</label><select id="voice"><option value="deep">ทุ้มแหบ</option><option value="calm">นิ่ง สุขุม</option><option value="whisper">กระซิบ</option></select></div>
   <div><label for="quality">ภาพ</label><select id="quality"><option value="2K">คมชัด</option><option value="1K">ประหยัด</option></select></div></div>
+  <label for="toby">โทบี้</label><select id="toby"><option value="rig">ตัวประจำ หน้าเหมือนเดิมทุกคลิป</option><option value="ai">ให้ AI วาดใหม่ในแต่ละภาพ</option></select>
   <button class="go wide" id="make">สร้างคลิป</button><p id="cost"></p></form>
  <h2>คลิป</h2><div id="list"></div>
  <button id="out">ออกจากระบบเครื่องนี้</button>
@@ -66,7 +67,7 @@ $('length').onchange=$('quality').onchange=cost;cost();
 const send=(w,inputs)=>api('/actions/workflows/'+w+'/dispatches',{method:'POST',body:JSON.stringify({ref:branch,inputs})});
 $('f').onsubmit=async e=>{e.preventDefault();if(busy)return;const v=i=>$(i).value;
  if(v('mode')!=='random'&&!v('text').trim())return say('พิมพ์เรื่องก่อนนะ',1);
- busy=true;lock();try{await send('make.yml',{mode:v('mode'),text:v('mode')==='random'?'':v('text').trim(),genre:v('genre'),length:v('length'),voice:v('voice'),quality:v('quality')});
+ busy=true;lock();try{await send('make.yml',{mode:v('mode'),text:v('mode')==='random'?'':v('text').trim(),genre:v('genre'),length:v('length'),voice:v('voice'),quality:v('quality'),toby:v('toby')});
  say('เริ่มทำแล้ว ปิดหน้านี้ได้ ระบบทำต่อเอง');setTimeout(runs,6000)}catch(x){busy=false;lock();say(x.message,1)}};
 function lock(){$('make').disabled=busy;$('make').textContent=busy?'กำลังทำคลิป':'สร้างคลิป';document.querySelectorAll('[data-p]').forEach(b=>b.disabled=pubBusy)}
 const NAMES=['เขียนบท','วาดภาพ','พากย์เสียง','ตัดต่อ'];

@@ -49,7 +49,14 @@ def draw(ep, ref, size):
             b = _mock_image(i)
         else:
             refs, notes = [], []
-            if s["character"]:
+            if s.get("toby"):              # โทบี้ตัวประจำถูกวางทับตอนตัดต่อ ภาพนี้เป็นฉากหลังล้วน
+                side = {0: "left", 1: "centre", 2: "right"}[min(2, int(s["toby"]["x"] * 3))]
+                notes.append("Background plate only: nobody present, no people, no silhouettes, no hands. "
+                             + (f"Softly out-of-focus background, keep the {side} area simple."
+                                if s["toby"]["size"] == "close" else
+                                "Straight eye-level camera, clear walkable floor across the lower third, "
+                                f"open standing space at the {side}, no furniture there."))
+            elif s["character"]:
                 refs.append(ref)
                 notes.append(f"Reference image {len(refs)} is Toby's character sheet. Keep his exact face, "
                              f"age, cap, glasses and outfit. {config.TOBY}. Show him once.")

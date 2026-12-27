@@ -8,6 +8,7 @@ on:
       length: {description: "test, short, medium, long", default: test}
       voice: {description: "deep, calm, whisper", default: deep}
       quality: {description: "2K หรือ 1K", default: 2K}
+      toby: {description: "rig (ตัวประจำ) หรือ ai (ให้ AI วาด)", default: rig}
 permissions: {contents: write}
 concurrency: {group: make}
 jobs:
@@ -23,6 +24,7 @@ jobs:
       STP_LENGTH: ${{ inputs.length }}
       STP_VOICE: ${{ inputs.voice }}
       STP_QUALITY: ${{ inputs.quality }}
+      STP_TOBY: ${{ inputs.toby }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

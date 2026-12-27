@@ -23,7 +23,8 @@ def main(step):
     else:
         ep = json.loads(epf.read_text("utf-8"))
         if step == "draw":
-            ref = media.toby_ref(store.DATA / "toby_ref.jpg")
+            need = any(s["character"] and not s.get("toby") for s in ep["shots"])
+            ref = media.toby_ref(store.DATA / "toby_ref.jpg") if need else b""
             media.draw(ep, ref, "1K" if env("STP_QUALITY") == "1K" else "2K")
         elif step == "speak":
             media.speak(ep, config.VOICES.get(env("STP_VOICE"), config.VOICES["deep"]))

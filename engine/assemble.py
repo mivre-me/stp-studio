@@ -4,7 +4,7 @@ from concurrent.futures import ProcessPoolExecutor
 import os
 import cv2
 import numpy as np
-from . import config, sound
+from . import config, rig, sound
 from .media import read_wav, run, trim
 
 W, H, FPS = config.W, config.H, config.FPS
@@ -112,8 +112,14 @@ def render(job):
     h, w = src.shape[:2]
     rng = np.random.default_rng(seed)
     n = max(1, round(dur * FPS))
+    actor = None
+    if job.get("toby") and not blur:
+        actor = rig.Actor(job["toby"], src, seed, n, job["talk"])
+        focus = actor.head
     # แต่ละท่อน: (ซูมเริ่ม, ซูมจบ, น้ำหนักเข้าหาจุดสำคัญ) เปลี่ยนระยะเหมือนตัดกล้อง
     moves = [(1.03, 1.13, .3), (1.38, 1.48, 1.), (1.16, 1.05, .5), (1.52, 1.42, 1.), (1.08, 1.20, .7)]
+    if actor and actor.close:                 # ภาพครึ่งตัวใกล้อยู่แล้ว ซูมน้อยลง
+        moves = [(1.02, 1.08, .3), (1.16, 1.22, .8), (1.10, 1.03, .4), (1.24, 1.17, .8), (1.04, 1.12, .5)]
     k0 = int(rng.integers(0, 2)) * 2
     bounds = [0, *[round(c * FPS) for c in cuts], n]
     dust = rng.random((34, 5))
@@ -136,6 +142,8 @@ def render(job):
         s = vw / W
         M = np.float32([[s, 0, cx - vw / 2], [0, s, cy - vh / 2]])
         fr = cv2.warpAffine(src, M, (W, H), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REFLECT)
+        if actor:
+            fr = actor.draw(fr, f, (cx - vw / 2, cy - vh / 2, s))
         t = f / FPS
         lay = np.zeros((H // 4, W // 4, 3), np.uint8)      # ฝุ่นลอยบางๆ ให้ภาพมีชีวิต
         for q in dust:
@@ -159,17 +167,22 @@ def build(ep):
     cl.mkdir(parents=True, exist_ok=True)
     jobs, voices, fx, clock = [], [], [], 0.
     for i, s in enumerate(ep["shots"]):
-        t, ev, marks = HEAD if i else .25, [], []
+        t, ev, marks, said = HEAD if i else .25, [], [], []
         for l in s["lines"]:
             a = trim(read_wav(l["wav"]))
             a = a * (.12 / max(.01, float(np.sqrt((a ** 2).mean()))))   # ให้ทุกท่อนดังเท่ากัน
             voices.append((clock + t, a))
+            if l["who"] == "toby":
+                said.append((t, a))
             for c0, c1, txt in cues(l["text"], a):
-                ev.append((t + c0, t + c1 + .05, "T" if l["who"] == "toby" else "N", r"{\fad(90,70)}", txt))
+                ev.append((t + c0, t + c1, "T" if l["who"] == "toby" else "N", r"{\fad(90,70)}", txt))
                 marks.append(t + c1)
             t += len(a) / 48000 + GAP
         frames = round((t - GAP + TAIL) * FPS)
         dur = frames / FPS
+        talk = np.zeros(frames, bool)
+        for t0, a in said:
+            talk |= rig.talking(a, t0, frames)
         cuts = []
         for m in marks:                         # เปลี่ยนระยะกล้องทุก 5-9 วินาที ตรงรอยต่อประโยค
             if m - (cuts[-1] if cuts else 0) >= 5 and dur - m >= 3:
@@ -178,7 +191,8 @@ def build(ep):
         sub = cl / f"{i:02d}.ass"
         ass(sub, ev)
         jobs.append(dict(img=config.WORK / "img" / f"{i:02d}.jpg", out=cl / f"{i:02d}.mp4", dur=dur, cuts=cuts,
-                         focus=s["focus"], sub=sub, seed=i, blur=False))
+                         focus=s["focus"], sub=sub, seed=i, blur=False,
+                         toby=s.get("toby"), talk=talk))
         if s.get("sfx") not in (None, "none"):
             fx.append((clock + .1, s["sfx"]))
         clock += dur
@@ -210,6 +224,8 @@ def thumb(ep):
         k = 0
     k = k if 0 <= k < len(ep["shots"]) else 0
     im = cv2.resize(grade(config.WORK / "img" / f"{k:02d}.jpg"), (1280, 720), interpolation=cv2.INTER_AREA)
+    if ep["shots"][k].get("toby"):              # โทบี้ครึ่งตัวชิดขวา ตัวหนังสืออยู่ซ้าย
+        im = rig.still(im, dict(ep["shots"][k]["toby"], expr="scream"), .77)
     x = np.linspace(0, 1, 1280, dtype=np.float32)[None, :, None]
     im = np.clip(im * (.45 + .75 * np.clip(x * 1.6, 0, 1)), 0, 255).astype(np.uint8)
     cv2.imwrite(str(config.WORK / "tb.png"), im)

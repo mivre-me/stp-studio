@@ -4,6 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / "work"            # ไฟล์ชั่วคราวของคลิปที่กำลังทำ
+RIG = os.environ.get("STP_TOBY", "").strip() != "ai"   # ใช้โทบี้ตัวประจำ (ค่าเริ่มต้น) หรือให้ AI วาด
 FONTS = ROOT / "assets" / "fonts"
 BGM = ROOT / "assets" / "bgm"
 

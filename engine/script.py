@@ -1,6 +1,6 @@
 """เขียนบท: ร่าง แล้วให้บรรณาธิการเกลาอีกรอบ"""
 import json
-from . import config, gemini
+from . import config, gemini, rig
 
 SCHEMA = """ตอบเป็น JSON ก้อนเดียว ไม่มีข้อความอื่น:
 {"title":"ชื่อเรื่องไทย","youtube_title":"ไม่เกิน 90 ตัวอักษร","description":"2-3 ประโยค ไม่สปอยล์",
@@ -31,6 +31,18 @@ RULES = """คุณเป็นนักเขียนบทเรื่อง
 - ใช้เงา แสง และพื้นที่ว่างสร้างความกลัว ไม่มีเลือดหรือความรุนแรงโจ่งแจ้ง
 - character เป็น true เฉพาะช็อตที่เห็นโทบี้ และเรียกเขาว่า Toby ใน image_prompt"""
 
+if config.RIG:
+    _names = lambda d: ", ".join(f"{k} ({v['th'] if isinstance(v, dict) else v})" for k, v in d.items())
+    SCHEMA = SCHEMA.replace('"character":true,', '"character":true,"toby":{"pose":"stand","expr":"nervous","size":"wide","x":0.5},')
+    RULES = RULES.replace(" และเรียกเขาว่า Toby ใน image_prompt", f"""
+- โทบี้ถูกวางทับทีหลัง image_prompt จึงบรรยายแค่ฉากหลังที่ไม่มีคน ห้ามพูดถึง Toby หรือคนในนั้น
+- ช็อตที่ character เป็น true ใส่ toby: pose เลือกจาก {_names(rig.INFO["poses"])}
+  expr เลือกจาก {_names(rig.INFO["expressions"])}
+  size เป็น wide (เต็มตัว) หรือ close (ครึ่งตัว) x คือตำแหน่งซ้ายไปขวา 0.25 ถึง 0.75
+- walk หันซ้าย run วิ่งไปขวา ช็อตที่โทบี้พูดควรเป็น close และสีหน้าต้องตรงกับเหตุการณ์
+- ช็อต wide ต้องเป็นมุมระดับสายตาที่เห็นพื้น มุมสูงมุมต่ำใช้กับช็อตที่ไม่มีโทบี้
+- เห็นโทบี้ราวครึ่งหนึ่งของช็อตทั้งหมด""")
+
 
 def _task(mode, text):
     if text and mode == "title":
@@ -56,7 +68,8 @@ def clean(ep):
         except (TypeError, ValueError):
             fx, fy = .5, .45
         shots.append({"image_prompt": str(s["image_prompt"]), "character": bool(s.get("character")),
-                      "focus": [fx, fy], "sfx": s.get("sfx", "none"), "lines": lines})
+                      "focus": [fx, fy], "sfx": s.get("sfx", "none"), "lines": lines,
+                      "toby": rig.clean(s.get("toby"), (fx, fy)) if config.RIG and s.get("character") else None})
     if not shots:
         raise gemini.StudioError("AI เขียนบทกลับมาว่าง ลองกดสร้างใหม่")
     ep["shots"] = shots
