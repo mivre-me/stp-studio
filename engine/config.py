@@ -16,12 +16,15 @@ IMAGE_MODEL = "gemini-nano-banana-2.1"
 TTS_MODEL = "gemini-3.8-flash-tts"
 
 W, H, FPS = 1920, 1080, 30
-CHARS_PER_SEC = 12              # ความเร็วเล่าภาษาไทยโดยประมาณ
+CHARS_PER_SEC = 10              # ความเร็วเล่าภาษาไทยโดยประมาณ
+EP_CHARS = 5000                 # คำพูดต่อตอนของซีรีส์ ได้ราว 9 นาที
+EP_SECONDS = (490, 590)         # ตอนซีรีส์ต้องยาว 8-10 นาที ระบบปรับจังหวะให้เข้าช่วงนี้
 
 # จำนวนภาพ, นาที
 LENGTHS = {"test": (3, 0.7), "short": (8, 3), "medium": (14, 6), "long": (22, 10)}
 
 VOICES = {                      # เสียงผู้เล่า
+    "friend": "Achird",         # เป็นกันเอง น้ำเสียงขึ้นลงชัด
     "deep": "Algenib",          # ทุ้มแหบ
     "calm": "Charon",           # นิ่ง น่าเชื่อ
     "whisper": "Enceladus",     # กระซิบ มีลมหายใจ

@@ -1,0 +1,7 @@
+{"title": "เสียงเคาะจากห้อง 404", "parts": 3, "focus": {"gap": [0.5, 0.8]},
+ "tags": ["เรื่องผี", "เรื่องเล่า", "เรื่องลี้ลับ", "สืบสวน", "หอพัก", "ห้อง 404", "การ์ตูนผี", "STP", "โทบี้"],
+ "cast": {
+  "T": {"id": "toby"},
+  "S": {"id": "sri", "name": "ป้าศรี", "voice": "Gacrux", "style": "Native Thai woman in her sixties, soft, sweet and slow, something wrong underneath."},
+  "P": {"id": "praew", "name": "แพรว", "voice": "Leda", "style": "Native Thai woman in her twenties, quick, natural, convincing."},
+  "K": {"id": "ton", "name": "ต้น", "voice": "Enceladus", "style": "Native Thai man around thirty, exhausted, dry throat, barely any strength."}}}

@@ -63,9 +63,10 @@ def change(edit, tries=6):
 
 def add(ep):
     w = config.WORK
+    subprocess.run(["gh", "release", "delete", ep["id"], "--yes", "--cleanup-tag"], cwd=config.ROOT, capture_output=True)
     subprocess.run(["gh", "release", "create", ep["id"], str(w / "full.mp4"), str(w / "thumb.jpg"),
-                    "--title", ep["title"], "--notes", "STP Studio"], check=True, cwd=config.ROOT)
-    meta = {k: ep.get(k) for k in ("id", "title", "youtube_title", "description", "tags", "seconds")}
+                    "--title", ep["youtube_title"], "--notes", "STP Studio"], check=True, cwd=config.ROOT)
+    meta = {k: ep.get(k) for k in ("id", "title", "youtube_title", "description", "tags", "seconds", "subtitle", "part", "parts")}
     meta.update(status="review", created=int(time.time()))
 
     def edit(clips):

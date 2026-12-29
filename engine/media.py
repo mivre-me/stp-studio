@@ -1,5 +1,5 @@
 """สร้างภาพและเสียงของแต่ละช็อต"""
-import subprocess
+import shutil, subprocess
 from concurrent.futures import ThreadPoolExecutor
 import cv2
 import numpy as np
@@ -36,9 +36,50 @@ def _mock_image(i):
     return cv2.imencode(".jpg", im)[1].tobytes()
 
 
+def draw_plates(eps, size):
+    """ฉากของซีรีส์ วาดครั้งเดียวใช้ร่วมกันทุกตอน เรื่องใน stories/ มีภาพมาให้แล้ว"""
+    d = config.WORK / "img"
+    d.mkdir(parents=True, exist_ok=True)
+    want = {}
+    for ep in eps:
+        for s in ep["shots"]:
+            s["img"] = s["plate"] + ".jpg"
+            want.setdefault(s["plate"], (ep.get("story"), s["image_prompt"]))
+    todo = []
+    for name, (story, prompt) in want.items():
+        src = config.ROOT / "stories" / str(story) / "plates" / f"{name}.jpg"
+        if story and src.exists():
+            shutil.copy(src, d / f"{name}.jpg")
+        elif not (d / f"{name}.jpg").exists():
+            todo.append((name, prompt))
+
+    def one(job, anchor=None):
+        name, prompt = job
+        if config.MOCK:
+            b = _mock_image(len(name))
+        else:
+            note = ("Reference image 1 sets the art style and colour grade only. Do not copy its composition."
+                    if anchor else "")
+            rule = "Background plate only: nobody present, no people, no silhouettes, no hands, no readable text."
+            b = (gemini.image(f"{config.STYLE}\nScene: {prompt}\n{rule}\n{note}", [anchor] if anchor else [], size)
+                 or gemini.image(f"{config.STYLE}\nScene: an empty dim old room at night, one weak lamp, long shadows.\n"
+                                 f"{rule}\n{note}", [anchor] if anchor else [], size))
+            if not b:
+                raise gemini.StudioError(f"สร้างฉาก {name} ไม่สำเร็จ")
+        (d / f"{name}.jpg").write_bytes(b)
+        print(f"  ฉาก {name}", flush=True)
+        return b
+    if todo:
+        first = one(todo[0])
+        with ThreadPoolExecutor(3) as ex:
+            list(ex.map(lambda j: one(j, None if config.MOCK else first), todo[1:]))
+
+
 def draw(ep, ref, size):
     d = config.WORK / "img"
     d.mkdir(parents=True, exist_ok=True)
+    for i, s in enumerate(ep["shots"]):
+        s["img"] = f"{i:02d}.jpg"
 
     def one(i, anchor=None):
         s = ep["shots"][i]
@@ -84,7 +125,7 @@ def draw(ep, ref, size):
 
 
 def _mock_speech(text):
-    n = int(24000 * len(text) / 13)
+    n = int(24000 * len(text) / config.CHARS_PER_SEC)
     t = np.arange(n) / 24000
     a = .25 * np.sin(2 * np.pi * 130 * t) * (np.sin(2 * np.pi * 2.2 * t) > -.6)
     return (a * 32767).astype(np.int16)
@@ -110,8 +151,10 @@ def speak(ep, narrator):
     for i, s in enumerate(ep["shots"]):
         merged = []
         for l in s["lines"]:          # รวมประโยคผู้เล่าที่ติดกัน เสียงจะไหลต่อเนื่องกว่า
-            if merged and merged[-1]["who"] == l["who"]:
-                merged[-1]["text"] += " " + l["text"]
+            if merged and merged[-1]["who"] == l["who"] and len(merged[-1]["text"]) + len(l["text"]) < 420:
+                merged[-1]["text"] += "\n\n" + l["text"]
+                if l["style"] != merged[-1]["style"]:
+                    merged[-1]["style"] += ", then " + l["style"]
             else:
                 merged.append(dict(l))
         s["lines"] = merged
@@ -128,9 +171,12 @@ def speak(ep, narrator):
             else:
                 if l["who"] == "toby":
                     v, st = config.TOBY_VOICE, "Native Thai speaker, nervous young man, breathy, natural. "
+                elif l["who"] in ep.get("cast", {}):
+                    c = ep["cast"][l["who"]]
+                    v, st = c["voice"], c.get("style", "Native Thai speaker.") + " "
                 else:
-                    v, st = narrator, ("Native Thai late-night horror storyteller, intimate and close to the "
-                                       "microphone, unhurried, natural Thai rhythm with real pauses. ")
+                    v, st = narrator, ("ผู้ชายไทยวัย 30 ต้นๆ เล่าเรื่องผีให้เพื่อนฟังตอนดึก เป็นกันเอง น้ำเสียงขึ้นลงชัด "
+                                       "เว้นจังหวะจริงตามอารมณ์ ช่วงหลอนให้ช้าลงและเบาลง Delivery: ")
                 out.write_bytes(gemini.speech(l["text"], v, st + l["style"]))
             print(f"  เสียง ช็อต {i+1} ท่อน {j+1}", flush=True)
         l["wav"] = str(out)

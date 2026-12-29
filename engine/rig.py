@@ -21,7 +21,7 @@ def clean(t, focus):
         x = .5
     pose = t.get("pose") if t.get("pose") in POSES else "stand"
     expr = t.get("expr") if t.get("expr") in EXPRS else "nervous"
-    return {"pose": pose, "expr": expr, "size": "close" if t.get("size") == "close" else "wide", "x": round(x, 3)}
+    return {"pose": pose, "expr": expr, "size": t.get("size") if t.get("size") in ("close", "small") else "wide", "x": round(x, 3)}
 
 
 @functools.lru_cache(16)
@@ -57,7 +57,7 @@ class Actor:
         while f < n:
             self.blink.update(range(f, f + 4))
             f += int(self.rng.integers(80, 150))
-        self.size = self.h * (.94 / 1200 if self.close else .78 / 1400)   # พิกเซลฉากต่อพิกเซลภาพ
+        self.size = self.h * (.94 / 1200 if self.close else .24 / 1400 if t["size"] == "small" else .78 / 1400)   # พิกเซลฉากต่อพิกเซลภาพ
         x = t["x"]
         x0, x1 = max(0, int((x - .16) * self.w)), int((x + .16) * self.w)
         tone = cv2.resize(bg[int(self.h * .3):int(self.h * .9), x0:x1], (1, 1), interpolation=cv2.INTER_AREA)[0, 0].astype(float)

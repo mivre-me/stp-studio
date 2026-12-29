@@ -29,6 +29,14 @@ def sfx(name, rng):
             i = int(at * SR)
             out[i:i + len(k)] += .5 * k
         return out
+    if name == "knock32":                  # สามครั้ง หยุด แล้วอีกสองครั้ง
+        out = np.zeros(int(SR * 2.9), np.float32)
+        x = t(.35)
+        k = (np.sin(2 * np.pi * 118 * x) + .7 * np.sin(2 * np.pi * 236 * x + .4) + .35 * np.sin(2 * np.pi * 415 * x)) * np.exp(-26 * x)
+        for at in (0, .42, .84, 1.85, 2.27):
+            i = int(at * SR)
+            out[i:i + len(k)] += .5 * k
+        return out
     if name == "heartbeat":
         out = np.zeros(int(SR * 5), np.float32)
         x = t(.22)
@@ -70,8 +78,8 @@ def music(n, rng):
     return np.repeat(np.resize(a, n)[:, None], 2, 1)
 
 
-def mix(total, voices, effects, out):
-    """voices, effects = [(เวลาเริ่ม, สัญญาณ)]"""
+def mix(total, voices, effects, out, mutes=()):
+    """voices, effects = [(เวลาเริ่ม, สัญญาณ)] mutes = ช่วงที่ดนตรีหยุดเงียบ"""
     rng = np.random.default_rng()
     n = int(total * SR)
     v = np.zeros(n + SR * 8, np.float32)
@@ -86,6 +94,12 @@ def mix(total, voices, effects, out):
             fx[i:i + len(a)] += a[:len(fx) - i]
     bed = music(n, rng) * .5
     fade = np.minimum(1, np.minimum(np.arange(n) / (SR * 1.5), (n - np.arange(n)) / (SR * 2.5))).astype(np.float32)
+    for t0, t1 in mutes:
+        i, j, w = int(t0 * SR), min(n, int(t1 * SR)), int(SR * .5)
+        gate = np.zeros(max(0, j - i), np.float32)
+        a = min(w, len(gate))
+        gate[:a] = np.linspace(1, 0, a)
+        fade[i:j] *= gate
     bed = bed * fade[:, None] + fx[:n, None] * .8
     for name, a in (("v", v[:n, None]), ("b", bed)):
         np.clip(a, -1, 1).astype(np.float32).tofile(config.WORK / f"{name}.f32")

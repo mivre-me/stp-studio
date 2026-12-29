@@ -2,29 +2,58 @@ name: สร้างคลิป
 on:
   workflow_dispatch:
     inputs:
-      mode: {description: "random, title, brief, full", default: random}
-      text: {description: "ชื่อเรื่อง พล็อต หรือบทเต็ม", default: ""}
+      mode: {description: "ready, random, title, brief, full", default: ready}
+      text: {description: "ชื่อเรื่องพร้อมใช้ ชื่อเรื่อง พล็อต หรือบทเต็ม", default: "knock404"}
+      parts: {description: "จำนวนตอน 1, 2, 3", default: "3"}
       genre: {description: "แนว", default: random}
-      length: {description: "test, short, medium, long", default: test}
-      voice: {description: "deep, calm, whisper", default: deep}
+      length: {description: "test, short, medium, long (เฉพาะจบในตอน)", default: test}
+      voice: {description: "friend, deep, calm, whisper", default: friend}
       quality: {description: "2K หรือ 1K", default: 2K}
       toby: {description: "rig (ตัวประจำ) หรือ ai (ให้ AI วาด)", default: rig}
 permissions: {contents: write}
 concurrency: {group: make}
+env:
+  GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+  GH_TOKEN: ${{ github.token }}
+  STP_MODE: ${{ inputs.mode }}
+  STP_TEXT: ${{ inputs.text }}
+  STP_PARTS: ${{ inputs.parts }}
+  STP_GENRE: ${{ inputs.genre }}
+  STP_LENGTH: ${{ inputs.length }}
+  STP_VOICE: ${{ inputs.voice }}
+  STP_QUALITY: ${{ inputs.quality }}
+  STP_TOBY: ${{ inputs.toby }}
 jobs:
-  make:
+  prepare:
+    name: เตรียมเรื่อง
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
+    outputs: {parts: "${{ steps.script.outputs.parts }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - name: เตรียมเครื่อง
+        run: |
+          pip install -q -r requirements.txt
+          python -m engine.store
+      - name: เขียนบท
+        id: script
+        run: python -m engine.main script
+      - name: วาดภาพ
+        run: python -m engine.main draw
+      - uses: actions/upload-artifact@v4
+        with: {name: work, path: work, retention-days: 7}
+  episode:
+    name: ตอนที่ ${{ matrix.part }}
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: {part: "${{ fromJSON(needs.prepare.outputs.parts) }}"}
     env:
-      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      GH_TOKEN: ${{ github.token }}
-      STP_MODE: ${{ inputs.mode }}
-      STP_TEXT: ${{ inputs.text }}
-      STP_GENRE: ${{ inputs.genre }}
-      STP_LENGTH: ${{ inputs.length }}
-      STP_VOICE: ${{ inputs.voice }}
-      STP_QUALITY: ${{ inputs.quality }}
-      STP_TOBY: ${{ inputs.toby }}
+      STP_PART: ${{ matrix.part }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -33,11 +62,8 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
           pip install -q -r requirements.txt
-          python -m engine.store
-      - name: เขียนบท
-        run: python -m engine.main script
-      - name: วาดภาพ
-        run: python -m engine.main draw
+      - uses: actions/download-artifact@v4
+        with: {name: work, path: work}
       - name: พากย์เสียง
         run: python -m engine.main speak
       - name: ตัดต่อ
