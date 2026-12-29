@@ -1,5 +1,5 @@
 """เรียก Gemini Interactions API: เขียนบท วาดภาพ พากย์เสียง"""
-import base64, json, re, time
+import base64, json, random, re, time
 import requests
 from . import config
 
@@ -56,8 +56,9 @@ def check():
 def call(body, tries=6, timeout=300):
     if not config.API_KEY:
         raise StudioError("ยังไม่ได้ใส่ GEMINI_API_KEY ใน Settings > Secrets > Actions")
-    last = ""
-    for n in range(tries):
+    last, n, busy = "", 0, time.time() + 25 * 60
+    while n < tries:
+        n += 1
         try:
             r = requests.post(URL, json=body, timeout=timeout,
                               headers={"x-goog-api-key": config.API_KEY})
@@ -69,12 +70,16 @@ def call(body, tries=6, timeout=300):
             last = f"{r.status_code} {_message(r)}"
             if "api key not valid" in last.lower():
                 raise _bad_key()
+            if r.status_code == 429 and "day" not in last.lower() and time.time() < busy:
+                n -= 1                  # เรียกถี่เกินโควตาต่อนาที รอแล้วลองใหม่ ไม่นับเป็นความล้มเหลว
+                time.sleep(15 + 15 * random.random())
+                continue
             if r.status_code in (401, 403):
                 raise StudioError(f"กุญแจ Gemini ใช้ไม่ได้หรือไม่มีสิทธิ์: {last}")
             if r.status_code not in (408, 429) and r.status_code < 500:
                 raise StudioError(f"Gemini ไม่รับคำขอ: {last}")
-        if n < tries - 1:
-            time.sleep(min(60, 5 * 2 ** n))
+        if n < tries:
+            time.sleep(min(60, 5 * 2 ** (n - 1)))
     raise StudioError(f"Gemini ไม่ตอบหลังลอง {tries} ครั้ง (โควตาเต็มหรือยังไม่เปิดบิล?): {last}")
 
 
@@ -139,11 +144,12 @@ def image(prompt, refs=(), size="2K", ratio="16:9", tries=3):
 def speech(text, voice, style, tries=3):
     body = {"model": config.TTS_MODEL,
             "input": [{"type": "user_input", "content": [
-                {"type": "text", "text": text, "speech_metadata": {"style": style}}]}],
+                {"type": "text", "text": text,
+                 "annotations": [{"type": "speech_metadata", "style": style}]}]}],
             "response_format": {"type": "audio"},
             "generation_config": {"speech_config": [{"voice": voice}]}}
     for _ in range(tries):
         out = _blocks(call(body), "audio")
         if out and out[0].get("data"):
-            return base64.b64decode(out[0]["data"])
+            return base64.b64decode(out[-1]["data"])
     raise StudioError("AI พากย์เสียงไม่ส่งไฟล์เสียงกลับมา ลองกดสร้างใหม่")
