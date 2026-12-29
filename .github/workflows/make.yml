@@ -64,7 +64,17 @@ jobs:
           pip install -q -r requirements.txt
       - uses: actions/download-artifact@v4
         with: {name: work, path: work}
+      - uses: actions/cache/restore@v4
+        with:
+          path: voice-cache
+          key: voice-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: voice-${{ matrix.part }}-
       - name: พากย์เสียง
         run: python -m engine.main speak
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: voice-cache
+          key: voice-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: ตัดต่อ
         run: python -m engine.main build

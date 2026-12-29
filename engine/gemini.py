@@ -20,6 +20,17 @@ def _message(r):
         return r.text[:400]
 
 
+def _daily(msg):
+    """โควตารายวันหมด บอกเวลาไทยที่กลับมาใช้ได้"""
+    m = re.search(r"retry in (?:(\d+)h)?(?:(\d+)m)?", msg)
+    when = ""
+    if m and (m[1] or m[2]):
+        t = time.time() + int(m[1] or 0) * 3600 + int(m[2] or 0) * 60 + 7 * 3600
+        t = -(-t // 1800) * 1800                # ปัดขึ้นเป็นครึ่งชั่วโมง
+        when = " กลับมาใช้ได้ราว " + time.strftime("%H:%M น. วันที่ %d/%m", time.gmtime(t))
+    return f"โควตา AI ของวันนี้หมดแล้ว{when} เสียงที่ทำเสร็จถูกเก็บไว้ กดสร้างใหม่แล้วจะทำต่อเฉพาะที่ขาด"
+
+
 def _bad_key():
     """เดาว่าวางอะไรผิด โดยไม่แสดงตัวกุญแจ เพราะบันทึกการทำงานเปิดเป็นสาธารณะ"""
     k = config.API_KEY
@@ -70,7 +81,9 @@ def call(body, tries=6, timeout=300):
             last = f"{r.status_code} {_message(r)}"
             if "api key not valid" in last.lower():
                 raise _bad_key()
-            if r.status_code == 429 and "day" not in last.lower() and time.time() < busy:
+            if r.status_code == 429 and "per day" in last.lower():
+                raise StudioError(_daily(last))
+            if r.status_code == 429 and time.time() < busy:
                 n -= 1                  # เรียกถี่เกินโควตาต่อนาที รอแล้วลองใหม่ ไม่นับเป็นความล้มเหลว
                 time.sleep(15 + 15 * random.random())
                 continue

@@ -1,5 +1,5 @@
 """สร้างภาพและเสียงของแต่ละช็อต"""
-import shutil, subprocess
+import hashlib, shutil, subprocess
 from concurrent.futures import ThreadPoolExecutor
 import cv2
 import numpy as np
@@ -125,10 +125,11 @@ def draw(ep, ref, size):
 
 
 def _mock_speech(text):
-    n = int(24000 * len(text) / config.CHARS_PER_SEC)
-    t = np.arange(n) / 24000
-    a = .25 * np.sin(2 * np.pi * 130 * t) * (np.sin(2 * np.pi * 2.2 * t) > -.6)
-    return (a * 32767).astype(np.int16)
+    out = []
+    for t in text.split("<long pause>"):
+        x = np.arange(int(24000 * len(t.strip()) / config.CHARS_PER_SEC)) / 24000
+        out += [.25 * np.sin(2 * np.pi * 130 * x) * (np.sin(2 * np.pi * 2.2 * x) > -.6), np.zeros(24000)]
+    return (np.concatenate(out[:-1]) * 32767).astype(np.int16)
 
 
 def read_wav(path, sr=48000):
@@ -144,13 +145,61 @@ def trim(a, sr=48000):
     return a[max(0, loud[0] - sr // 20): loud[-1] + sr // 8]
 
 
+PAUSE = "\n\n<long pause>\n\n"
+TAKE = 700                       # ตัวอักษรต่อการเรียกเสียงหนึ่งครั้ง (Tier 1 เรียกได้ 100 ครั้งต่อวัน)
+CACHE = config.ROOT / "voice-cache"
+
+
+def cut(a, texts, sr=48000):
+    """ตัดเสียงยาวกลับเป็นท่อนๆ ตรงช่วงเงียบ คืน (ท่อนเสียง, มั่นใจไหม)"""
+    k = len(texts)
+    if k == 1:
+        return [a], True
+    w = sr // 50
+    e = np.sqrt((a[:len(a) // w * w].reshape(-1, w) ** 2).mean(1))
+    quiet, gaps, st = e < max(.004, np.percentile(e, 95) * .06), [], None
+    for i, q in enumerate(np.append(quiet, False)):
+        if q and st is None:
+            st = i
+        elif not q and st is not None:
+            if i - st >= 10 and st > 5 and i < len(e) - 5:
+                gaps.append(((st + i) / 100, (i - st) / 50))     # (จุดกลาง, ความยาว) วินาที
+            st = None
+    if len(gaps) < k - 1:
+        return None, False
+    total = len(a) / sr
+    size = np.array([len(t) for t in texts], float)
+    want = size / size.sum() * total
+    at = np.array([0, *[g[0] for g in gaps], total])
+    bonus = np.array([0, *[min(g[1], 1.6) for g in gaps], 0]) * .9
+    cost = lambda n, i, j: ((at[j] - at[i] - want[n]) / (.25 * want[n] + .8)) ** 2 - bonus[j]
+    m = len(at)
+    best, back = np.full((k + 1, m), np.inf), np.zeros((k + 1, m), int)
+    best[0, 0] = 0
+    for n in range(k):
+        for j in range(n + 1, m):
+            c = [best[n, i] + cost(n, i, j) for i in range(j)]
+            back[n + 1, j] = int(np.argmin(c))
+            best[n + 1, j] = min(c)
+    path, j = [m - 1], m - 1
+    for n in range(k, 0, -1):
+        j = back[n, j]
+        path.append(j)
+    path = path[::-1]
+    parts = [a[int(at[i] * sr):int(at[j] * sr)] for i, j in zip(path, path[1:])]
+    ratio = np.array([len(p) / sr for p in parts]) / want
+    return parts, bool((ratio > .45).all() and (ratio < 2.2).all())
+
+
 def speak(ep, narrator):
+    """พากย์เป็นช่วงยาวต่อเนื่องแล้วค่อยตัด เรียก AI น้อยลงหลายเท่าและน้ำเสียงไหลกว่า"""
     d = config.WORK / "voice"
     d.mkdir(parents=True, exist_ok=True)
-    jobs = []
+    CACHE.mkdir(exist_ok=True)
+    byvoice = {}
     for i, s in enumerate(ep["shots"]):
         merged = []
-        for l in s["lines"]:          # รวมประโยคผู้เล่าที่ติดกัน เสียงจะไหลต่อเนื่องกว่า
+        for l in s["lines"]:
             if merged and merged[-1]["who"] == l["who"] and len(merged[-1]["text"]) + len(l["text"]) < 420:
                 merged[-1]["text"] += "\n\n" + l["text"]
                 if l["style"] != merged[-1]["style"]:
@@ -158,27 +207,61 @@ def speak(ep, narrator):
             else:
                 merged.append(dict(l))
         s["lines"] = merged
-        jobs += [(i, j, l) for j, l in enumerate(merged)]
+        for j, l in enumerate(merged):
+            l["wav"] = str(d / f"{i:02d}_{j}.wav")
+            byvoice.setdefault(l["who"], []).append(l)
 
-    def one(job):
-        i, j, l = job
-        out = d / f"{i:02d}_{j}.wav"
-        if not out.exists():
-            if config.MOCK:
-                run_in = _mock_speech(l["text"])
-                subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "s16le", "-ar", "24000", "-ac", "1",
-                                "-i", "-", str(out)], input=run_in.tobytes(), check=True)
-            else:
-                if l["who"] == "toby":
-                    v, st = config.TOBY_VOICE, "Native Thai speaker, nervous young man, breathy, natural. "
-                elif l["who"] in ep.get("cast", {}):
-                    c = ep["cast"][l["who"]]
-                    v, st = c["voice"], c.get("style", "Native Thai speaker.") + " "
-                else:
-                    v, st = narrator, ("ผู้ชายไทยวัย 30 ต้นๆ เล่าเรื่องผีให้เพื่อนฟังตอนดึก เป็นกันเอง น้ำเสียงขึ้นลงชัด "
-                                       "เว้นจังหวะจริงตามอารมณ์ ช่วงหลอนให้ช้าลงและเบาลง Delivery: ")
-                out.write_bytes(gemini.speech(l["text"], v, st + l["style"]))
-            print(f"  เสียง ช็อต {i+1} ท่อน {j+1}", flush=True)
-        l["wav"] = str(out)
-    with ThreadPoolExecutor(3) as ex:
-        list(ex.map(one, jobs))
+    def cast(who):
+        if who == "toby":
+            return config.TOBY_VOICE, "Native Thai speaker, nervous young man, breathy, natural. "
+        if who in ep.get("cast", {}):
+            c = ep["cast"][who]
+            return c["voice"], c.get("style", "Native Thai speaker.") + " "
+        return narrator, ("ผู้ชายไทยวัย 30 ต้นๆ เล่าเรื่องผีให้เพื่อนฟังตอนดึก เป็นกันเอง น้ำเสียงขึ้นลงชัด "
+                          "เว้นจังหวะจริงตามอารมณ์ ช่วงหลอนให้ช้าลงและเบาลง ")
+
+    def record(who, lines):
+        voice, base = cast(who)
+        style = base + ("Delivery: " + lines[0]["style"] if len(lines) == 1 else
+                        "Pause clearly between parts. Delivery part by part: "
+                        + "; ".join(f"{n}) {l['style']}" for n, l in enumerate(lines, 1)))
+        text = PAUSE.join(l["text"] for l in lines)
+        f = CACHE / (hashlib.sha256("|".join((config.TTS_MODEL, voice, style, text)).encode()).hexdigest()[:24] + ".wav")
+        if f.exists():
+            f.touch()
+        elif config.MOCK:
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "s16le", "-ar", "24000", "-ac", "1", "-i", "-", str(f)],
+                           input=_mock_speech(text).tobytes(), check=True)
+        else:
+            b = gemini.speech(text, voice, style)
+            f.with_suffix(".part").write_bytes(b)
+            f.with_suffix(".part").replace(f)
+        parts, sure = cut(trim(read_wav(f)), [l["text"] for l in lines])
+        if not sure and len(lines) > 1:         # ตัดไม่ลงตัว แบ่งครึ่งแล้วพากย์ใหม่
+            print("  ตัดท่อนไม่ลงตัว แบ่งครึ่งแล้วพากย์ใหม่", flush=True)
+            h = len(lines) // 2
+            record(who, lines[:h])
+            record(who, lines[h:])
+            return
+        for l, a in zip(lines, parts):
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", "48000", "-ac", "1", "-i", "-", l["wav"]],
+                           input=a.astype(np.float32).tobytes(), check=True)
+        print(f"  เสียง {who} {len(lines)} ท่อน", flush=True)
+
+    jobs = []
+    for who, lines in byvoice.items():
+        take = []
+        for l in lines:
+            if take and sum(len(x["text"]) for x in take) + len(l["text"]) > TAKE:
+                jobs.append((who, take))
+                take = []
+            take.append(l)
+        jobs.append((who, take))
+    print(f"  พากย์ {len(jobs)} ช่วง", flush=True)
+    with ThreadPoolExecutor(2) as ex:
+        runs = [ex.submit(record, *j) for j in jobs]
+        errors = [r.exception() for r in runs if r.exception()]       # รอให้ครบก่อน ที่เสร็จแล้วจะได้ถูกเก็บ
+    for old in sorted(CACHE.glob("*.wav"), key=lambda p: p.stat().st_mtime)[:-80]:
+        old.unlink()
+    if errors:
+        raise errors[0]

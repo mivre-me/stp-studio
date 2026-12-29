@@ -86,7 +86,7 @@ async function runs(){clearTimeout(watch);try{
   $('rs').replaceChildren(...js.map(j=>{const st=j.steps||[],on=st.find(x=>x.status==='in_progress'),bad=j.conclusion==='failure',ok=j.conclusion==='success',step=on&&NAMES.includes(on.name)?on.name:on?'เตรียมเครื่อง':'รอคิว';
    return el('li',j.name+' '+(ok?'เสร็จแล้ว':bad?'ติดปัญหา':j.conclusion?'ถูกยกเลิก':step==='รอคิว'?step:'กำลัง'+step),ok?'ok':bad||on?'on':'')}));
   if(!busy){for(const t of new Set(await Promise.all(js.filter(j=>j.conclusion==='failure').map(reason))))if(t)$('rs').append(el('li',t,'ok'));
-   const a=el('a','เปิดหน้าสั่งทำซ้ำเฉพาะตอนที่ติดปัญหา','btn');a.href=m.html_url;$('rs').append(a)}}
+   $('rs').append(el('li','กดปุ่มสร้างด้านล่างได้อีกครั้ง เสียงที่พากย์เสร็จแล้วใช้ต่อได้ ไม่เสียค่าซ้ำ'))}}
  if(wasB&&!busy||wasP&&!pubBusy)await clips();
  if(wasP&&!pubBusy){if(p.conclusion==='success')say('เรียบร้อย');else{const j=(await(await api('/actions/runs/'+p.id+'/jobs')).json()).jobs[0];say('ส่งคลิปไม่สำเร็จ '+await reason(j),1)}}
  }catch(e){say(e.message,1)}if(busy||pubBusy)watch=setTimeout(runs,12000)}
