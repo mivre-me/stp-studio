@@ -47,8 +47,8 @@ def main(step):
     part = number("STP_PART", 1)
     size = "1K" if env("STP_QUALITY") == "1K" else "2K"
     if step == "script":
-        if not config.API_KEY and not config.MOCK:      # เช็กก่อน จะได้ไม่ไปล้มกลางทาง
-            raise gemini.StudioError("ยังไม่ได้ใส่ GEMINI_API_KEY ใน Settings > Secrets > Actions")
+        if not config.MOCK:         # เช็กก่อน จะได้ไม่ไปล้มกลางทาง
+            gemini.check()
         eps = write()
         for k, ep in enumerate(eps, 1):
             ep.update(part=k, parts=len(eps))

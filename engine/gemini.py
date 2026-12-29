@@ -10,6 +10,49 @@ class StudioError(RuntimeError):
     """ข้อผิดพลาดที่อธิบายให้ผู้ใช้อ่านรู้เรื่อง"""
 
 
+def _message(r):
+    """ข้อความผิดพลาดจาก Google ซึ่งบางครั้งห่อมาเป็นรายการ"""
+    try:
+        j = r.json()
+        j = j[0] if isinstance(j, list) else j
+        return str(j.get("error", {}).get("message", ""))[:400]
+    except Exception:
+        return r.text[:400]
+
+
+def _bad_key():
+    """เดาว่าวางอะไรผิด โดยไม่แสดงตัวกุญแจ เพราะบันทึกการทำงานเปิดเป็นสาธารณะ"""
+    k = config.API_KEY
+    if k.startswith(("github_pat_", "ghp_")):
+        why = "ค่าที่ใส่ไว้เป็นรหัส GitHub ไม่ใช่กุญแจ Gemini"
+    elif "GEMINI_API_KEY" in k:
+        why = "ค่าที่ใส่ไว้มีชื่อ GEMINI_API_KEY ปนอยู่ ช่อง Value ต้องมีแค่ตัวกุญแจ"
+    elif any(c.isspace() for c in k):
+        why = "ค่าที่ใส่ไว้มีเว้นวรรคหรือขึ้นบรรทัดใหม่ปนอยู่"
+    elif "..." in k or "…" in k or "*" in k or len(k) < 30:
+        why = "ค่าที่ใส่ไว้สั้นเกินไป น่าจะคัดลอกมาแค่ที่แสดงบนจอ ให้กดไอคอนคัดลอกแทน"
+    else:
+        why = "Google ไม่รู้จักกุญแจนี้ อาจคัดลอกไม่ครบ หรือกุญแจถูกลบไปแล้ว"
+    return StudioError(f"กุญแจ Gemini ใช้ไม่ได้: {why} แก้ที่ Settings > Secrets > Actions > GEMINI_API_KEY")
+
+
+def check():
+    """ลองกุญแจก่อนเริ่มงาน แค่ขอรายชื่อโมเดล ไม่มีค่าใช้จ่าย"""
+    if not config.API_KEY:
+        raise StudioError("ยังไม่ได้ใส่ GEMINI_API_KEY ใน Settings > Secrets > Actions")
+    if not config.API_KEY.isascii() or any(c.isspace() for c in config.API_KEY):
+        raise _bad_key()
+    try:
+        r = requests.get(URL.replace("interactions", "models"), params={"pageSize": 1}, timeout=60,
+                         headers={"x-goog-api-key": config.API_KEY})
+    except requests.RequestException:
+        return                      # เน็ตสะดุด ให้ขั้นต่อไปลองเอง
+    if r.status_code in (400, 401) and "key" in _message(r).lower():
+        raise _bad_key()
+    if r.status_code == 403:
+        raise StudioError(f"กุญแจ Gemini ไม่มีสิทธิ์ใช้งาน: {_message(r)}")
+
+
 def call(body, tries=6, timeout=300):
     if not config.API_KEY:
         raise StudioError("ยังไม่ได้ใส่ GEMINI_API_KEY ใน Settings > Secrets > Actions")
@@ -23,11 +66,9 @@ def call(body, tries=6, timeout=300):
         else:
             if r.status_code == 200:
                 return r.json()
-            try:
-                last = str(r.json().get("error", {}).get("message", ""))[:400]
-            except Exception:
-                last = r.text[:400]
-            last = f"{r.status_code} {last}"
+            last = f"{r.status_code} {_message(r)}"
+            if "api key not valid" in last.lower():
+                raise _bad_key()
             if r.status_code in (401, 403):
                 raise StudioError(f"กุญแจ Gemini ใช้ไม่ได้หรือไม่มีสิทธิ์: {last}")
             if r.status_code not in (408, 429) and r.status_code < 500:

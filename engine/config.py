@@ -8,7 +8,7 @@ RIG = os.environ.get("STP_TOBY", "").strip() != "ai"   # ใช้โทบี�
 FONTS = ROOT / "assets" / "fonts"
 BGM = ROOT / "assets" / "bgm"
 
-API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+API_KEY = os.environ.get("GEMINI_API_KEY", "").strip().strip("\"'").strip()   # เผื่อวางติดเครื่องหมายคำพูดมา
 MOCK = os.environ.get("STP_MOCK") == "1"   # ทดสอบระบบโดยไม่เรียก AI
 
 TEXT_MODEL = "gemini-3.8-flash"
