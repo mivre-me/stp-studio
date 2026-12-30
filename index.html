@@ -33,9 +33,9 @@ ol{list-style:none;margin:8px 0 0;padding:0}li{padding:4px 0;color:var(--dim)}li
  <div id="run" class="box" hidden><strong id="rt"></strong><ol id="rs"></ol></div>
  <form id="f">
   <label for="mode">เริ่มจาก</label>
-  <select id="mode"><option value="ready">พร้อมใช้: ห้อง 404 (3 ตอนจบ)</option><option value="random">ให้ AI คิดเรื่องใหม่</option><option value="title">มีชื่อเรื่องแล้ว</option><option value="brief">มีพล็อตคร่าวๆ</option><option value="full">เขียนเรื่องมาแล้ว</option></select>
+  <select id="mode"><option value="ready:wan3">พร้อมใช้: ว่านสามสี (3 ตอนจบ)</option><option value="ready:knock404">พร้อมใช้: ห้อง 404 (3 ตอนจบ)</option><option value="random">ให้ AI คิดเรื่องใหม่</option><option value="title">มีชื่อเรื่องแล้ว</option><option value="brief">มีพล็อตคร่าวๆ</option><option value="full">เขียนเรื่องมาแล้ว</option></select>
   <div id="tw" hidden><label for="text">พิมพ์ที่นี่</label><textarea id="text" maxlength="20000"></textarea></div>
-  <p id="about">โทบี้เช่าห้องเดือนละเก้าร้อย ข้างห้องที่ถูกล่ามโซ่ไว้หลายปี แต่ทุกคืนตีสามสิบห้า มีคนเคาะจากข้างใน บทและฉากเสร็จแล้ว ระบบพากย์เสียงและตัดต่อให้ ตอนละ 8-10 นาที</p>
+  <p id="about"></p>
   <div id="pw"><label for="parts">รูปแบบ</label><select id="parts"><option value="3">ซีรีส์ 3 ตอนจบ ตอนละ 8-10 นาที</option><option value="2">ซีรีส์ 2 ตอนจบ ตอนละ 8-10 นาที</option><option value="1">จบในคลิปเดียว</option></select></div>
   <div class="two">
   <div id="gw"><label for="genre">แนว</label><select id="genre"><option value="random">สุ่ม</option><option value="mystery">ลี้ลับ สืบสวน</option><option value="horror">สยองขวัญ</option><option value="urban">ตำนานเมือง</option><option value="zombie">ซอมบี้</option><option value="alien">เอเลี่ยน</option><option value="mutant">กลายพันธุ์</option></select></div>
@@ -62,18 +62,19 @@ async function start(){$('login').hidden=!!token;$('app').hidden=!token;if(!toke
  catch(e){if(e.code===401){token='';$('login').hidden=false;$('app').hidden=true}say(e.message,1)}}
 $('enter').onclick=()=>{token=$('tk').value.trim();if(!token)return say('ใส่รหัสก่อน',1);try{localStorage.setItem('stp_token',token)}catch(e){}say('');start()};
 $('out').onclick=()=>{try{localStorage.removeItem('stp_token')}catch(e){}location.reload()};
-function form(){const m=$('mode').value,r=m==='ready',one=!r&&$('parts').value==='1';
- $('about').hidden=!r;$('tw').hidden=r||m==='random';$('pw').hidden=$('gw').hidden=$('qw').hidden=r;$('lw').hidden=$('bw').hidden=!one;
+const ABOUT={'ready:wan3':'ชาติหากินกลางคืน เจอว่านขาวกลางป่าใหญ่แล้วรวยขึ้นทุกวัน จนคืนหนึ่งลูกแก้วสีเขียวลอยตามแมว เมียที่กำลังท้อง บทและฉากเสร็จแล้ว ระบบพากย์เสียงและตัดต่อให้ ตอนละ 8-10 นาที','ready:knock404':'โทบี้เช่าห้องเดือนละเก้าร้อย ข้างห้องที่ถูกล่ามโซ่ไว้หลายปี แต่ทุกคืนตีสามสิบห้า มีคนเคาะจากข้างใน บทและฉากเสร็จแล้ว ระบบพากย์เสียงและตัดต่อให้ ตอนละ 8-10 นาที'};
+function form(){const m=$('mode').value,r=m.startsWith('ready'),one=!r&&$('parts').value==='1';
+ $('about').hidden=!r;$('about').textContent=ABOUT[m]||'';$('tw').hidden=r||m==='random';$('pw').hidden=$('gw').hidden=$('qw').hidden=r;$('lw').hidden=$('bw').hidden=!one;
  $('make').textContent=busy?'กำลังทำคลิป':one?'สร้างคลิป':'สร้างครบทุกตอน';cost()}
-function cost(){const p=+$('parts').value;if($('mode').value==='ready'){$('cost').textContent='ค่าเสียงพากย์ประมาณ '+Math.ceil(27*.027*33)+' บาท รวม 3 ตอน ไม่มีค่าภาพ';return}
+function cost(){const p=+$('parts').value;if($('mode').value.startsWith('ready')){$('cost').textContent='ค่าเสียงพากย์ประมาณ '+Math.ceil(27*.027*33)+' บาท รวม 3 ตอน ไม่มีค่าภาพ';return}
  if(p>1){const u=(9+3*p)*($('quality').value==='2K'?.054:.037)+p*(9*.027+.12)+.1;$('cost').textContent='ค่า AI ประมาณ '+Math.ceil(u*33)+' บาท รวม '+p+' ตอน';return}
  const[n,m]={test:[3,.7],short:[8,3],medium:[14,6],long:[22,10]}[$('length').value];
  const usd=n*($('quality').value==='2K'?.054:.037)+m*.027+.06;$('cost').textContent='ค่า AI ประมาณ '+Math.ceil(usd*33)+' บาทต่อคลิป'}
 $('length').onchange=$('quality').onchange=$('mode').onchange=$('parts').onchange=form;form();
 const send=(w,inputs)=>api('/actions/workflows/'+w+'/dispatches',{method:'POST',body:JSON.stringify({ref:branch,inputs})});
 $('f').onsubmit=async e=>{e.preventDefault();if(busy)return;const v=i=>$(i).value;
- const r=v('mode')==='ready';if(!r&&v('mode')!=='random'&&!v('text').trim())return say('พิมพ์เรื่องก่อนนะ',1);
- busy=true;lock();try{await send('make.yml',{mode:v('mode'),text:r?'knock404':v('mode')==='random'?'':v('text').trim(),parts:r?'3':v('parts'),genre:v('genre'),length:v('length'),voice:v('voice'),quality:v('quality'),toby:!r&&v('parts')==='1'?v('toby'):'rig'});
+ const m=v('mode'),r=m.startsWith('ready');if(!r&&v('mode')!=='random'&&!v('text').trim())return say('พิมพ์เรื่องก่อนนะ',1);
+ busy=true;lock();try{await send('make.yml',{mode:r?'ready':m,text:r?m.slice(6):v('mode')==='random'?'':v('text').trim(),parts:r?'3':v('parts'),genre:v('genre'),length:v('length'),voice:v('voice'),quality:v('quality'),toby:!r&&v('parts')==='1'?v('toby'):'rig'});
  say('เริ่มทำแล้ว ปิดหน้านี้ได้ ระบบทำต่อเอง');setTimeout(runs,6000)}catch(x){busy=false;lock();say(x.message,1)}};
 function lock(){$('make').disabled=busy;form();document.querySelectorAll('[data-p]').forEach(b=>b.disabled=pubBusy)}
 const NAMES=['เขียนบท','วาดภาพ','พากย์เสียง','ตัดต่อ'];

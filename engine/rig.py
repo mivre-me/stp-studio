@@ -6,10 +6,21 @@ from . import config
 
 DIR = config.ROOT / "assets" / "toby"
 INFO = json.loads((DIR / "toby.json").read_text("utf-8"))
+CASTDIR = config.ROOT / "assets" / "cast"        # ตัวละครอื่น วาดด้วย assets/cast/cast.py
+CAST = json.loads((CASTDIR / "cast.json").read_text("utf-8")) if (CASTDIR / "cast.json").exists() else {}
 POSES, EXPRS = list(INFO["poses"]), list(INFO["expressions"])
 FPS = config.FPS
 WALK = {"walk": -1, "run": 1}          # ทิศที่ภาพหันไป ห้ามกลับด้านเพราะหมวกมีตัวอักษร
 SHAKY = {"scared", "scream", "flinch", "sad"}
+
+
+def poses(who):
+    return CAST[who]["poses"] if who in CAST else INFO["poses"]
+
+
+def voice(t):
+    """ตัวนี้ขยับปากตามเสียงของใคร"""
+    return CAST.get(t["who"], {}).get("voice", t["who"])
 
 
 def clean(t, focus):
@@ -19,16 +30,17 @@ def clean(t, focus):
         x = min(.76, max(.24, float(t.get("x", focus[0]))))
     except (TypeError, ValueError):
         x = .5
-    pose = t.get("pose") if t.get("pose") in POSES else "stand"
+    who = t.get("who") if t.get("who") in CAST else "toby"
+    pose = t.get("pose") if t.get("pose") in poses(who) else "stand"
     expr = t.get("expr") if t.get("expr") in EXPRS else "nervous"
-    return {"pose": pose, "expr": expr, "size": t.get("size") if t.get("size") in ("close", "small") else "wide", "x": round(x, 3)}
+    return {"pose": pose, "expr": expr, "size": t.get("size") if t.get("size") in ("close", "small", "far") else "wide", "x": round(x, 3), "who": who}
 
 
-@functools.lru_cache(16)
-def _sprite(name):
-    im = cv2.imread(str(DIR / f"{name}.webp"), cv2.IMREAD_UNCHANGED)
+@functools.lru_cache(24)
+def _sprite(who, name):
+    im = cv2.imread(str((CASTDIR / who if who in CAST else DIR) / f"{name}.webp"), cv2.IMREAD_UNCHANGED)
     if im is None or im.shape[2] != 4:
-        raise RuntimeError(f"ไม่พบภาพโทบี้: {name}")
+        raise RuntimeError(f"ไม่พบภาพตัวละคร: {who} {name}")
     a = im[..., 3:].astype(np.float32) / 255
     im[..., :3] = im[..., :3] * a + .5        # คูณความทึบไว้ก่อน ขอบจะไม่มีเส้นขาว
     return im
@@ -57,7 +69,12 @@ class Actor:
         while f < n:
             self.blink.update(range(f, f + 4))
             f += int(self.rng.integers(80, 150))
-        self.size = self.h * (.94 / 1200 if self.close else .24 / 1400 if t["size"] == "small" else .78 / 1400)   # พิกเซลฉากต่อพิกเซลภาพ
+        self.size = self.h * (.94 / 1200 if self.close else .24 / 1400 if t["size"] == "small" else .30 / 1400 if t["size"] == "far" else .78 / 1400)
+        self.who, self.far = t.get("who", "toby"), t["size"] == "far"
+        self.scale = CAST.get(self.who, {}).get("scale", 1)
+        if not self.close:
+            self.size *= self.scale
+        self.foot = .80 if self.far else .91   # พิกเซลฉากต่อพิกเซลภาพ
         x = t["x"]
         x0, x1 = max(0, int((x - .16) * self.w)), int((x + .16) * self.w)
         tone = cv2.resize(bg[int(self.h * .3):int(self.h * .9), x0:x1], (1, 1), interpolation=cv2.INTER_AREA)[0, 0].astype(float)
@@ -67,24 +84,24 @@ class Actor:
         self.head = (x, .40) if self.close else (x, self._head_y())
 
     def _head_y(self):
-        return .91 - (1334 - (690 if self.t["pose"] == "cower" else 340)) * .78 / 1400
+        return .91 - (1334 - (690 if self.t["pose"] == "cower" else 340)) * .78 / 1400 * self.scale
 
     def frame(self, f):
         e, shut = self.t["expr"], self.t["expr"] == "flinch"
         kind = "talk" if self.talk[min(f, self.n - 1)] else "blink" if f in self.blink and not shut else "base"
-        return _sprite(f"closeup/{e}_{kind}" if self.close else f"night/{self.t['pose']}/{e}_{kind}")
+        return _sprite(self.who, f"closeup/{e}_{kind}" if self.close else f"night/{self.t['pose']}/{e}_{kind}")
 
     def place(self, f, cam):
         """เมทริกซ์จากพิกเซลภาพโทบี้ไปพิกเซลจอ cam = (ซ้าย, บน, อัตราส่วน) ของกล้องในฉาก"""
         t, p = f / FPS, self.t["pose"]
-        x, y, s = self.t["x"] * self.w, self.h * (1.005 if self.close else .91), self.size
+        x, y, s = self.t["x"] * self.w, self.h * (1.005 if self.close else self.foot), self.size
         ax, ay = (600, 1200) if self.close else (500, 1334)
         r, sy = .35 * math.sin(t * 1.3), 1 + .007 * math.sin(t * 2.3)
         if not self.close and p in WALK:
-            span = min(.22, (.028 if p == "walk" else .07) * self.n / FPS) * self.w
+            span = min(.22, (.028 if p == "walk" else .07) * self.n / FPS) * self.w * (.6 if self.far else 1)
             x += WALK[p] * span * (f / max(1, self.n - 1) - .5)
             step = t * (1.7 if p == "walk" else 3.1) * math.pi
-            y -= abs(math.sin(step)) * self.h * (.008 if p == "walk" else .02)
+            y -= abs(math.sin(step)) * self.h * (.008 if p == "walk" else .02) * (.4 if self.far else 1)
             r = 1.4 * math.sin(step)
         if self.t["expr"] in SHAKY:
             x += 1.1 * math.sin(t * 47) * self.w / 1920
@@ -97,7 +114,9 @@ class Actor:
 
     def _beam(self, fr, M, f):
         """ลำแสงไฟฉาย วาดเล็กแล้วขยาย จึงเบาและนุ่ม"""
-        a = INFO["poses"][self.t["pose"]]
+        a = poses(self.who)[self.t["pose"]]
+        if self.far or not a.get("lens"):            # ไม่ได้ถือไฟ หรืออยู่ไกลเกินจะเห็นลำแสง
+            return fr
         H, W = fr.shape[:2]
         q = 6
         s = math.hypot(M[0, 0], M[1, 0])
@@ -143,6 +162,29 @@ class Actor:
             inv = cv2.cvtColor(255 - sp[..., 3], cv2.COLOR_GRAY2BGR)
             fr[y0:y1, x0:x1] = cv2.add(cv2.multiply(roi, inv, scale=1 / 255), sp[..., :3])
         return fr if self.close else self._beam(fr, M, f)
+
+
+ORB = {"white": (255, 250, 236), "red": (52, 44, 255), "green": (110, 255, 96)}      # BGR
+
+
+def orbs(fr, items, f, cam, w, h):
+    """ลูกแก้วว่านลอยอยู่ในฉาก items = [(สี, x, y, ขนาด)] ตำแหน่งเป็นสัดส่วนของภาพ"""
+    L, T, z = cam
+    H, W = fr.shape[:2]
+    q, t = 4, f / FPS
+    yy, xx = np.ogrid[:H // q, :W // q]
+    for i, (c, x, y, k) in enumerate(items):
+        px = (x * w + .012 * w * math.sin(t * .55 + i) - L) / z / q
+        py = (y * h + .016 * h * math.sin(t * .9 + i * 2) - T) / z / q
+        r = .030 * h * k / z / q * (1 + .03 * math.sin(t * 2.2 + i))
+        d = np.hypot(xx - px, yy - py).astype(np.float32) / max(r, .5)
+        core = np.clip((1.06 - d) / .12, 0, 1)                     # ตัวลูกแก้ว ขอบสว่างกว่าใจกลาง
+        ball = core * (.50 + .42 * np.clip(d, 0, 1) ** 3)
+        hot = np.exp(-(np.hypot(xx - px + r * .32, yy - py + r * .36) / max(r * .30, .5)) ** 2) * core
+        halo = (.50 * np.exp(-(d / 1.9) ** 2) + .20 * np.exp(-(d / 5.5) ** 2)) * (.88 + .12 * math.sin(t * 2.2 + i))
+        lay = (np.maximum(ball, halo)[..., None] * np.float32(ORB[c]) + hot[..., None] * 210).clip(0, 255).astype(np.uint8)
+        fr = cv2.add(fr, cv2.resize(lay, (W, H), interpolation=cv2.INTER_LINEAR))
+    return fr
 
 
 def still(bg, t, x=None):

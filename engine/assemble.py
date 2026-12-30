@@ -174,15 +174,18 @@ def render(job):
     h, w = src.shape[:2]
     rng = np.random.default_rng(seed)
     n = max(1, round(dur * FPS))
-    actor = None
+    actor, more = None, []
     if job.get("toby") and not blur:
-        actor = rig.Actor(job["toby"], src, seed, n, job["talk"])
+        actor = rig.Actor(job["toby"], src, seed, n, job["talk"].get(rig.voice(job["toby"])))
         focus = actor.head if job["toby"]["size"] != "small" else [.5, .5]
+        more = [rig.Actor(t, src, seed + 7 * k, n, job["talk"].get(rig.voice(t))) for k, t in enumerate(job.get("extra") or [], 1)]
+        if more:
+            focus = [sum(a.t["x"] for a in (actor, *more)) / (1 + len(more)), .5]
     # แต่ละท่อน: (ซูมเริ่ม, ซูมจบ, น้ำหนักเข้าหาจุดสำคัญ) เปลี่ยนระยะเหมือนตัดกล้อง
     moves = [(1.03, 1.13, .3), (1.38, 1.48, 1.), (1.16, 1.05, .5), (1.52, 1.42, 1.), (1.08, 1.20, .7)]
     if actor and actor.close:                 # ภาพครึ่งตัวใกล้อยู่แล้ว ซูมน้อยลง
         moves = [(1.02, 1.08, .3), (1.16, 1.22, .8), (1.10, 1.03, .4), (1.24, 1.17, .8), (1.04, 1.12, .5)]
-    elif job.get("view"):                     # เลือกมุมมาแล้ว ขยับกล้องแค่เบาๆ
+    elif more or job.get("orbs") or job.get("view"):                     # เลือกมุมมาแล้ว ขยับกล้องแค่เบาๆ
         moves = [(1.02, 1.10, .5), (1.18, 1.26, 1.), (1.10, 1.03, .7), (1.24, 1.16, 1.), (1.05, 1.14, .8)]
     k0 = int(rng.integers(0, 2)) * 2
     bounds = [0, *[round(c * FPS) for c in cuts], n]
@@ -206,6 +209,11 @@ def render(job):
         s = vw / W
         M = np.float32([[s, 0, cx - vw / 2], [0, s, cy - vh / 2]])
         fr = cv2.warpAffine(src, M, (W, H), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REFLECT)
+        cam = (cx - vw / 2, cy - vh / 2, s)
+        if job.get("orbs"):
+            fr = rig.orbs(fr, job["orbs"], f, cam, w, h)
+        for a in sorted(more, key=lambda a: not a.far):          # คนที่อยู่ไกลอยู่ข้างหลัง
+            fr = a.draw(fr, f, cam)
         if actor:
             fr = actor.draw(fr, f, (cx - vw / 2, cy - vh / 2, s))
         t = f / FPS
@@ -250,17 +258,17 @@ def build(ep):
         for l in s["lines"]:
             a = sounds[l["wav"]]
             voices.append((clock + t, a))
-            if l["who"] == "toby":
-                said.append((t, a))
+            if l["who"] != "narrator":
+                said.append((l["who"], t, a))
             for c0, c1, txt in cues(l["text"], a):
                 ev.append((t + c0, t + c1, "N" if l["who"] == "narrator" else "T", r"{\fad(90,70)}", txt))
                 marks.append(t + c1)
             t += len(a) / 48000 + gap
         frames = round((t - gap + TAIL) * FPS)
         dur = frames / FPS
-        talk = np.zeros(frames, bool)
-        for t0, a in said:
-            talk |= rig.talking(a, t0, frames)
+        talk = {}
+        for who, t0, a in said:
+            talk[who] = talk.get(who, False) | rig.talking(a, t0, frames)
         cuts = []
         for m in marks:                         # เปลี่ยนระยะกล้องทุก 5-9 วินาที ตรงรอยต่อประโยค
             if m - (cuts[-1] if cuts else 0) >= 5 and dur - m >= 3:
@@ -270,7 +278,7 @@ def build(ep):
         ass(sub, ev)
         jobs.append(dict(img=config.WORK / "img" / s["img"], view=s.get("view"), fx=s.get("fx"), out=cl / f"{i:02d}.mp4", dur=dur, cuts=cuts,
                          focus=s["focus"], sub=sub, seed=i, blur=False,
-                         toby=s.get("toby"), talk=talk))
+                         toby=s.get("toby"), extra=s.get("extra"), orbs=s.get("orbs"), talk=talk))
         if s.get("sfx") == "none":
             mutes.append((clock, clock + dur))
         elif s.get("sfx"):
@@ -312,6 +320,8 @@ def thumb(ep):
         k = 0
     k = k if 0 <= k < len(ep["shots"]) else 0
     im = cv2.resize(grade(config.WORK / "img" / ep["shots"][k]["img"], ep["shots"][k].get("view")), (1280, 720), interpolation=cv2.INTER_AREA)
+    if ep.get("thumbnail_orb") in rig.ORB:
+        im = rig.orbs(im, [(ep["thumbnail_orb"], .27, .36, 3.4)], 0, (0, 0, 1), 1280, 720)
     if ep["shots"][k].get("toby"):              # โทบี้ครึ่งตัวชิดขวา ตัวหนังสืออยู่ซ้าย
         im = rig.still(im, dict(ep["shots"][k]["toby"], expr="scream"), .77)
     x = np.linspace(0, 1, 1280, dtype=np.float32)[None, :, None]

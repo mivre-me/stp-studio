@@ -1,0 +1,8 @@
+{"title": "ว่านสามสี", "parts": 3, "lead": "chat",
+ "tags": ["เรื่องผี", "เรื่องเล่า", "เรื่องลี้ลับ", "ตำนานพื้นบ้าน", "ว่าน", "เรื่องผีอีสาน", "การ์ตูนผี", "STP"],
+ "cast": {
+  "C": {"id": "chat", "name": "ชาติ", "voice": "Iapetus", "style": "Native Thai man in his mid thirties, a plain-spoken village farmer, warm, a little stubborn."},
+  "M": {"id": "maew", "name": "แมว", "voice": "Sulafat", "style": "Native Thai woman around thirty, a village wife, gentle, practical, honest."},
+  "B": {"id": "boon", "name": "ตาบุญ", "voice": "Algenib", "style": "Native Thai man in his late seventies, slow, gravelly, hiding an old grief."},
+  "L": {"id": "lek", "name": "เสี่ยเล็ก", "voice": "Sadaltager", "style": "Native Thai man in his fifties, a smooth trader, friendly, always closing a deal."},
+  "K": {"id": "fah", "name": "ฟ้า", "voice": "Leda", "style": "A five-year-old Thai girl, bright, innocent, matter-of-fact."}}}

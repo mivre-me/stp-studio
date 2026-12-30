@@ -1,6 +1,7 @@
 """อ่านเรื่องที่เขียนไว้แล้วใน stories/ (ไฟล์ข้อความ แก้คำได้เองในหน้า GitHub)
 
-# ฉาก[:x,y,กว้าง] [torch dark flick rain] [> ท่า สีหน้า wide|close|small ตำแหน่ง] [! เสียง]
+# ฉาก[:x,y,กว้าง] [torch dark flick rain green:x,y,ขนาด] [> ท่า สีหน้า wide|close|small|far ตำแหน่ง ตัวละคร + ...] [! เสียง]
+(green white red คือลูกแก้วลอย  ไม่ใส่ชื่อตัวละคร = ตัวเอกของเรื่อง)
 N[วิธีพูด]: คำพูด      N = ผู้เล่า ตัวอื่นดูใน story.json
 """
 import json, re
@@ -24,7 +25,7 @@ def load(name):
 def _episode(path, info, ids, cast, name):
     ep = {"story": name, "cast": cast, "tags": info["tags"], "shots": []}
     head = {"title": "title", "sub": "subtitle", "youtube": "youtube_title", "desc": "description",
-            "thumb": "thumbnail_text", "thumbshot": "thumbnail_shot"}
+            "thumb": "thumbnail_text", "thumbshot": "thumbnail_shot", "thumborb": "thumbnail_orb"}
     for n, line in enumerate(path.read_text("utf-8").splitlines(), 1):
         line = line.strip()
         if not line:
@@ -41,8 +42,12 @@ def _episode(path, info, ids, cast, name):
             if view:
                 s["view"] = [float(v) for v in view.split(",")]
             if who.strip():
-                pose, expr, size, x = who.split()
-                s["toby"] = {"pose": pose, "expr": expr, "size": size, "x": float(x)}
+                acts = []
+                for one in who.split("+"):
+                    pose, expr, size, x, *name = one.split()
+                    acts.append({"pose": pose, "expr": expr, "size": size, "x": float(x),
+                                 "who": name[0] if name else info.get("lead", "toby")})
+                s["toby"], s["extra"] = acts[0], acts[1:]
             ep["shots"].append(s)
             continue
         m = re.match(r"([A-Z])\[([^\]]*)\]:\s*(.+)", line)

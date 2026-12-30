@@ -1,0 +1,79 @@
+{
+ "chat": {
+  "scale": 1,
+  "voice": "chat",
+  "poses": {
+   "stand": {},
+   "shine": {
+    "lens": [
+     133,
+     575
+    ],
+    "angle": 180
+   },
+   "walk": {
+    "lens": [
+     139,
+     653
+    ],
+    "angle": 172
+   },
+   "run": {
+    "lens": [
+     850,
+     526
+    ],
+    "angle": -40
+   }
+  }
+ },
+ "maew": {
+  "scale": 1,
+  "voice": "maew",
+  "poses": {
+   "stand": {},
+   "walk": {
+    "lens": [
+     139,
+     653
+    ],
+    "angle": 172
+   }
+  }
+ },
+ "boon": {
+  "scale": 1,
+  "voice": "boon",
+  "poses": {
+   "stand": {}
+  }
+ },
+ "lek": {
+  "scale": 1,
+  "voice": "lek",
+  "poses": {
+   "stand": {}
+  }
+ },
+ "fah": {
+  "scale": 0.6,
+  "voice": "fah",
+  "poses": {
+   "stand": {}
+  }
+ },
+ "thong": {
+  "scale": 0.74,
+  "voice": "thong",
+  "poses": {
+   "stand": {}
+  }
+ },
+ "chat2": {
+  "scale": 1,
+  "voice": "chat",
+  "poses": {
+   "stand": {}
+  }
+ }
+}

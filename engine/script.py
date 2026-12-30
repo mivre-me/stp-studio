@@ -59,6 +59,15 @@ def _task(mode, text):
     return "คิดเรื่องใหม่ที่แปลกและไม่ซ้ำใคร"
 
 
+def _orbs(fx):
+    out = []
+    for f in fx or []:
+        c, _, v = str(f).partition(":")
+        if c in rig.ORB and v:
+            out.append((c, *map(float, v.split(","))))
+    return out
+
+
 def clean(ep):
     shots = []
     cast = ep["cast"] = {str(k): v for k, v in (ep.get("cast") or {}).items() if isinstance(v, dict) and v.get("voice")}
@@ -77,6 +86,8 @@ def clean(ep):
                       "plate": re.sub(r"[^a-z0-9_-]", "", str(s.get("plate") or "").lower()),
                       "view": s["view"] if isinstance(s.get("view"), list) else VIEWS.get(s.get("view")),
                       "fx": [f for f in s.get("fx") or [] if f in ("torch", "dark", "flick", "rain")],
+                      "orbs": _orbs(s.get("fx")),
+                      "extra": [rig.clean(a, (fx, fy)) for a in s.get("extra") or []],
                       "toby": rig.clean(s.get("toby"), (fx, fy)) if config.RIG and s.get("character") else None})
     if not shots:
         raise gemini.StudioError("AI เขียนบทกลับมาว่าง ลองกดสร้างใหม่")
