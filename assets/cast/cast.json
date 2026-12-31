@@ -75,5 +75,89 @@
   "poses": {
    "stand": {}
   }
+ },
+ "nim": {
+  "scale": 1,
+  "voice": "nim",
+  "poses": {
+   "stand": {},
+   "walk": {
+    "lens": [
+     139,
+     653
+    ],
+    "angle": 172
+   }
+  }
+ },
+ "chan": {
+  "scale": 0.94,
+  "voice": "chan",
+  "poses": {
+   "stand": {}
+  }
+ },
+ "ton": {
+  "scale": 1,
+  "voice": "ton",
+  "poses": {
+   "stand": {}
+  }
+ },
+ "sorn": {
+  "scale": 1,
+  "voice": "sorn",
+  "poses": {
+   "stand": {}
+  }
+ },
+ "phop": {
+  "scale": 1,
+  "voice": "phop",
+  "poses": {
+   "stand": {},
+   "shine": {
+    "lens": [
+     133,
+     575
+    ],
+    "angle": 180
+   },
+   "walk": {
+    "lens": [
+     139,
+     653
+    ],
+    "angle": 172
+   },
+   "run": {
+    "lens": [
+     850,
+     526
+    ],
+    "angle": -40
+   }
+  }
+ },
+ "dao": {
+  "scale": 1,
+  "voice": "dao",
+  "poses": {
+   "stand": {}
+  }
+ },
+ "kham": {
+  "scale": 1,
+  "voice": "kham",
+  "poses": {
+   "stand": {}
+  }
+ },
+ "yaysi": {
+  "scale": 0.86,
+  "voice": "yaysi",
+  "poses": {
+   "stand": {}
+  }
  }
 }

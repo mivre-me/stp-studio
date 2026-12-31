@@ -1,0 +1,7 @@
+{"title": "รับฝากดวง", "parts": 3, "lead": "nim",
+ "tags": ["เรื่องผี", "เรื่องเล่า", "เรื่องลี้ลับ", "สายมู", "เครื่องราง", "ไลฟ์สด", "การ์ตูนผี", "STP"],
+ "cast": {
+  "A": {"id": "nim", "name": "นิ่ม", "voice": "Aoede", "style": "Native Thai woman in her late twenties, an online seller, quick, friendly, tired underneath."},
+  "M": {"id": "chan", "name": "แม่จันทร์", "voice": "Gacrux", "style": "Native Thai mother around sixty, soft, loving, a little shy."},
+  "T": {"id": "ton", "name": "ต้น", "voice": "Zubenelgenubi", "style": "Native Thai man in his early twenties, a quiet younger brother, dry, protective."},
+  "S": {"id": "sorn", "name": "อาจารย์ศร", "voice": "Charon", "style": "Native Thai man in his late fifties, calm, polished, persuasive, never raises his voice."}}}

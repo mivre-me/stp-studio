@@ -33,7 +33,7 @@ ol{list-style:none;margin:8px 0 0;padding:0}li{padding:4px 0;color:var(--dim)}li
  <div id="run" class="box" hidden><strong id="rt"></strong><ol id="rs"></ol></div>
  <form id="f">
   <label for="mode">เริ่มจาก</label>
-  <select id="mode"><option value="ready:wan3">พร้อมใช้: ว่านสามสี (3 ตอนจบ)</option><option value="ready:knock404">พร้อมใช้: ห้อง 404 (3 ตอนจบ)</option><option value="random">ให้ AI คิดเรื่องใหม่</option><option value="title">มีชื่อเรื่องแล้ว</option><option value="brief">มีพล็อตคร่าวๆ</option><option value="full">เขียนเรื่องมาแล้ว</option></select>
+  <select id="mode"><option value="ready:fakduang">พร้อมใช้: รับฝากดวง (3 ตอนจบ)</option><option value="ready:maimitai">พร้อมใช้: หมู่บ้านไม่มีคนตาย (3 ตอนจบ)</option><option value="ready:wan3">พร้อมใช้: ว่านสามสี (3 ตอนจบ)</option><option value="ready:knock404">พร้อมใช้: ห้อง 404 (3 ตอนจบ)</option><option value="random">ให้ AI คิดเรื่องใหม่</option><option value="title">มีชื่อเรื่องแล้ว</option><option value="brief">มีพล็อตคร่าวๆ</option><option value="full">เขียนเรื่องมาแล้ว</option></select>
   <div id="tw" hidden><label for="text">พิมพ์ที่นี่</label><textarea id="text" maxlength="20000"></textarea></div>
   <p id="about"></p>
   <div id="pw"><label for="parts">รูปแบบ</label><select id="parts"><option value="3">ซีรีส์ 3 ตอนจบ ตอนละ 8-10 นาที</option><option value="2">ซีรีส์ 2 ตอนจบ ตอนละ 8-10 นาที</option><option value="1">จบในคลิปเดียว</option></select></div>
@@ -62,7 +62,7 @@ async function start(){$('login').hidden=!!token;$('app').hidden=!token;if(!toke
  catch(e){if(e.code===401){token='';$('login').hidden=false;$('app').hidden=true}say(e.message,1)}}
 $('enter').onclick=()=>{token=$('tk').value.trim();if(!token)return say('ใส่รหัสก่อน',1);try{localStorage.setItem('stp_token',token)}catch(e){}say('');start()};
 $('out').onclick=()=>{try{localStorage.removeItem('stp_token')}catch(e){}location.reload()};
-const ABOUT={'ready:wan3':'ชาติหากินกลางคืน เจอว่านขาวกลางป่าใหญ่แล้วรวยขึ้นทุกวัน จนคืนหนึ่งลูกแก้วสีเขียวลอยตามแมว เมียที่กำลังท้อง บทและฉากเสร็จแล้ว ระบบพากย์เสียงและตัดต่อให้ ตอนละ 8-10 นาที','ready:knock404':'โทบี้เช่าห้องเดือนละเก้าร้อย ข้างห้องที่ถูกล่ามโซ่ไว้หลายปี แต่ทุกคืนตีสามสิบห้า มีคนเคาะจากข้างใน บทและฉากเสร็จแล้ว ระบบพากย์เสียงและตัดต่อให้ ตอนละ 8-10 นาที'};
+const ABOUT={'ready:fakduang':'นิ่มไลฟ์ขายของมาสองปี มีคนดูสามคน จนได้ถุงแดงโบราณมาขาย ยอดพุ่งทุกคืน แต่ลูกค้าหายไปทีละคนตามลำดับออเดอร์ และคนถัดไปคือแม่ของเธอ บทและฉากเสร็จแล้ว ระบบพากย์เสียงและตัดต่อให้ ตอนละ 8-10 นาที','ready:maimitai':'ภพย้ายไปเป็นพยาบาลในหมู่บ้านที่ไม่มีงานศพมาสามสิบปี ทุกคนใจดีและอยากให้เขาย้ายทะเบียนบ้านเข้ามาก่อนสิ้นปี บทและฉากเสร็จแล้ว ระบบพากย์เสียงและตัดต่อให้ ตอนละ 8-10 นาที','ready:wan3':'ชาติหากินกลางคืน เจอว่านขาวกลางป่าใหญ่แล้วรวยขึ้นทุกวัน จนคืนหนึ่งลูกแก้วสีเขียวลอยตามแมว เมียที่กำลังท้อง บทและฉากเสร็จแล้ว ระบบพากย์เสียงและตัดต่อให้ ตอนละ 8-10 นาที','ready:knock404':'โทบี้เช่าห้องเดือนละเก้าร้อย ข้างห้องที่ถูกล่ามโซ่ไว้หลายปี แต่ทุกคืนตีสามสิบห้า มีคนเคาะจากข้างใน บทและฉากเสร็จแล้ว ระบบพากย์เสียงและตัดต่อให้ ตอนละ 8-10 นาที'};
 function form(){const m=$('mode').value,r=m.startsWith('ready'),one=!r&&$('parts').value==='1';
  $('about').hidden=!r;$('about').textContent=ABOUT[m]||'';$('tw').hidden=r||m==='random';$('pw').hidden=$('gw').hidden=$('qw').hidden=r;$('lw').hidden=$('bw').hidden=!one;
  $('make').textContent=busy?'กำลังทำคลิป':one?'สร้างคลิป':'สร้างครบทุกตอน';cost()}

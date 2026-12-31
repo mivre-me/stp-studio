@@ -1,0 +1,7 @@
+{"title": "หมู่บ้านไม่มีคนตาย", "parts": 3, "lead": "phop",
+ "tags": ["เรื่องผี", "เรื่องเล่า", "เรื่องลี้ลับ", "หมู่บ้านอาถรรพ์", "ตำนานพื้นบ้าน", "สืบสวน", "การ์ตูนผี", "STP"],
+ "cast": {
+  "P": {"id": "phop", "name": "ภพ", "voice": "Iapetus", "style": "Native Thai man around thirty, a rural nurse, gentle, observant, stubborn about facts."},
+  "D": {"id": "dao", "name": "ดาว", "voice": "Leda", "style": "Native Thai woman in her twenties, low quiet voice, says less than she knows."},
+  "K": {"id": "kham", "name": "ผู้ใหญ่คำ", "voice": "Orus", "style": "Native Thai village headman in his sixties, hearty, generous, a smile that never quite stops."},
+  "Y": {"id": "yaysi", "name": "ยายสี", "voice": "Gacrux", "style": "Native Thai woman of one hundred and two, very slow, playful, worn thin."}}}
