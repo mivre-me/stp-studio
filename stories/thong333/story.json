@@ -1,0 +1,9 @@
+{"title": "เธอท้อง แต่ไม่ใช่กับคน", "parts": 2, "lead": "rin",
+ "tags": ["เรื่องผี", "เรื่องเล่า", "เรื่องลี้ลับ", "ร้านสะดวกซื้อ", "กะดึก", "เรื่องหลอน", "การ์ตูนผี", "STP"],
+ "cast": {
+  "A": {"id": "rin", "name": "ริน", "voice": "Despina", "style": "Native Thai woman, twenty-seven, a night-shift store clerk, dry humour, tired, real."},
+  "B": {"id": "boy", "name": "บอย", "voice": "Umbriel", "style": "Native Thai man around thirty, a delivery rider, easy, warm, teasing, a little lost."},
+  "W": {"id": "wut", "name": "ผู้จัดการวุฒิ", "voice": "Alnilam", "style": "Native Thai store manager in his forties, polite, controlled, a threat under every kind word."},
+  "G": {"id": "nan", "name": "แนน", "voice": "Vindemiatrix", "style": "Native Thai woman, very soft, far away, exhausted, never angry."},
+  "D": {"id": "doctor", "name": "หมอ", "voice": "Erinome", "style": "Native Thai woman doctor, calm, professional, kind."},
+  "M": {"id": "mom", "name": "แม่", "voice": "Gacrux", "style": "Native Thai mother on the phone, blunt, loving, worried."}}}

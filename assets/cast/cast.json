@@ -159,5 +159,54 @@
   "poses": {
    "stand": {}
   }
+ },
+ "rin": {
+  "scale": 1,
+  "voice": "rin",
+  "poses": {
+   "stand": {}
+  }
+ },
+ "rinp": {
+  "scale": 1,
+  "voice": "rin",
+  "poses": {
+   "stand": {}
+  }
+ },
+ "rinh": {
+  "scale": 1,
+  "voice": "rin",
+  "poses": {
+   "stand": {}
+  }
+ },
+ "rinhp": {
+  "scale": 1,
+  "voice": "rin",
+  "poses": {
+   "stand": {}
+  }
+ },
+ "nan": {
+  "scale": 1,
+  "voice": "nan",
+  "poses": {
+   "stand": {}
+  }
+ },
+ "boy": {
+  "scale": 1.05,
+  "voice": "boy",
+  "poses": {
+   "stand": {}
+  }
+ },
+ "wut": {
+  "scale": 1.05,
+  "voice": "wut",
+  "poses": {
+   "stand": {}
+  }
  }
 }
