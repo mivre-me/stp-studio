@@ -1,0 +1,47 @@
+name: แก้ซับให้ตรงเสียง
+# ทำคลิปเดิมใหม่จากเสียงที่พากย์ไว้แล้ว ไม่เรียก AI จึงไม่มีค่าใช้จ่าย
+on:
+  workflow_dispatch:
+    inputs:
+      text: {description: "ชื่อเรื่องพร้อมใช้", default: "knock404"}
+      parts: {description: "ตอนที่ทำ แบบ JSON", default: "[1,2,3]"}
+      build: {description: "yes = ทำคลิปใหม่, no = ตรวจอย่างเดียว", default: "no"}
+permissions: {contents: write}
+env:
+  GH_TOKEN: ${{ github.token }}
+  STP_MODE: ready
+  STP_TEXT: ${{ inputs.text }}
+  STP_TOBY: rig
+  STP_CACHED: "1"
+  STP_REPLACE: "1"
+jobs:
+  episode:
+    name: ${{ inputs.text }} ตอนที่ ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: {part: "${{ fromJSON(inputs.parts) }}"}
+    env: {STP_PART: "${{ matrix.part }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - name: เตรียมเครื่อง
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q -r requirements.txt faster-whisper
+      - name: เตรียมบทและฉาก
+        run: |
+          STP_MOCK=1 python -m engine.main script
+          STP_MOCK=1 python -m engine.main draw
+      - uses: actions/cache/restore@v4
+        with:
+          path: voice-cache
+          key: voice-${{ matrix.part }}-resync
+          restore-keys: voice-${{ matrix.part }}-
+      - name: จับคู่เสียงกับบท
+        run: python -m engine.main speak | tee speak.txt && python -c "print('::notice title=ผลตรวจ::' + '%0A'.join(open('speak.txt').read().splitlines()))"
+      - name: ตัดต่อ
+        if: inputs.build == 'yes'
+        run: python -m engine.main build

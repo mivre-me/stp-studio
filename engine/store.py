@@ -74,6 +74,15 @@ def add(ep):
         d.mkdir(parents=True, exist_ok=True)
         shutil.copy(w / "preview.mp4", d)
         shutil.copy(w / "thumb.jpg", d)
+        if os.environ.get("STP_REPLACE") == "1":     # ทำตอนเดิมใหม่: แทนที่ในรายการ (คลิปเก่ายังอยู่ใน Releases)
+            same = lambda c: c["title"] == ep["title"] and c.get("part") == ep.get("part")
+            for c in clips:
+                if same(c):
+                    shutil.rmtree(DATA / "clips" / c["id"], ignore_errors=True)
+            at = next((k for k, c in enumerate(clips) if same(c)), 0)
+            clips = [c for c in clips if not same(c)]
+            clips.insert(at, meta)
+            return clips
         clips = [meta] + [c for c in clips if c["id"] != ep["id"]]
         for c in clips[KEEP:]:
             shutil.rmtree(DATA / "clips" / c["id"], ignore_errors=True)

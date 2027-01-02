@@ -1,9 +1,9 @@
 """สร้างภาพและเสียงของแต่ละช็อต"""
-import hashlib, shutil, subprocess
+import hashlib, os, shutil, subprocess
 from concurrent.futures import ThreadPoolExecutor
 import cv2
 import numpy as np
-from . import config, gemini
+from . import align, config, gemini
 
 
 def run(cmd):
@@ -138,16 +138,22 @@ def read_wav(path, sr=48000):
     return np.frombuffer(raw, np.float32).copy()
 
 
+def lead(a, sr=48000):
+    """จำนวนตัวอย่างที่ trim ตัดออกจากต้นเสียง"""
+    return max(0, int(np.argmax(np.abs(a) > .008)) - sr // 20)
+
+
 def trim(a, sr=48000):
     loud = np.flatnonzero(np.abs(a) > .008)
     if not len(loud):
         raise gemini.StudioError("ได้ไฟล์เสียงเงียบกลับมา ลองกดสร้างใหม่")
-    return a[max(0, loud[0] - sr // 20): loud[-1] + sr // 8]
+    return a[lead(a, sr): loud[-1] + sr // 8]
 
 
 PAUSE = "\n\n<long pause>\n\n"
 TAKE = 700                       # ตัวอักษรต่อการเรียกเสียงหนึ่งครั้ง (Tier 1 เรียกได้ 100 ครั้งต่อวัน)
 CACHE = config.ROOT / "voice-cache"
+CACHED = os.environ.get("STP_CACHED") == "1"     # ใช้เฉพาะเสียงที่เคยพากย์แล้ว ไม่เรียก AI
 
 
 def cut(a, texts, sr=48000):
@@ -191,6 +197,20 @@ def cut(a, texts, sr=48000):
     return parts, bool((ratio > .45).all() and (ratio < 2.2).all())
 
 
+def compare(who, lines, old, parts, cues, score):
+    """บอกว่าวิธีเดิมคลาดจากเสียงจริงเท่าไร"""
+    from .assemble import cues as guess
+    was, now, t, u = [], [], 0., 0.
+    for n, l in enumerate(lines):
+        now += [t + c[0] for c in cues[n]]
+        t += len(parts[n]) / 48000
+        if old:
+            was += [u + c[0] for c in guess(l["text"], old[n])]
+            u += len(old[n]) / 48000
+    d = np.abs(np.array(was) - np.array(now)) if old and len(was) == len(now) else np.zeros(1)
+    print(f"  ตรวจ {who}: ตรงบท {np.mean(score):.0%} ต่ำสุด {min(score):.0%} | เดิมคลาดเฉลี่ย {d.mean():.2f} วิ สูงสุด {d.max():.2f} วิ เกิน 1 วิ {int((d > 1).sum())}/{len(now)} วรรค", flush=True)
+
+
 def speak(ep, narrator):
     """พากย์เป็นช่วงยาวต่อเนื่องแล้วค่อยตัด เรียก AI น้อยลงหลายเท่าและน้ำเสียงไหลกว่า"""
     d = config.WORK / "voice"
@@ -211,6 +231,9 @@ def speak(ep, narrator):
             l["wav"] = str(d / f"{i:02d}_{j}.wav")
             byvoice.setdefault(l["who"], []).append(l)
 
+    if CACHED:                                  # ทำซ้ำจากเสียงเดิม หาว่าคราวก่อนใช้เสียงผู้เล่าคนไหน
+        narrator = None
+
     def cast(who):
         if who == "toby":
             return config.TOBY_VOICE, "Native Thai speaker, nervous young man, breathy, natural. "
@@ -220,15 +243,29 @@ def speak(ep, narrator):
         return narrator, ("ผู้ชายไทยวัย 30 ต้นๆ เล่าเรื่องผีให้เพื่อนฟังตอนดึก เป็นกันเอง น้ำเสียงขึ้นลงชัด "
                           "เว้นจังหวะจริงตามอารมณ์ ช่วงหลอนให้ช้าลงและเบาลง ")
 
-    def record(who, lines):
+    def name(who, lines):
         voice, base = cast(who)
         style = base + ("Delivery: " + lines[0]["style"] if len(lines) == 1 else
                         "Pause clearly between parts. Delivery part by part: "
                         + "; ".join(f"{n}) {l['style']}" for n, l in enumerate(lines, 1)))
         text = PAUSE.join(l["text"] for l in lines)
         f = CACHE / (hashlib.sha256("|".join((config.TTS_MODEL, voice, style, text)).encode()).hexdigest()[:24] + ".wav")
+        return f, text, voice, style
+
+    def record(who, lines):
+        nonlocal narrator
+        if who == "narrator" and narrator is None:
+            for v in config.VOICES.values():
+                narrator = v
+                if name(who, lines)[0].exists():
+                    break
+            else:
+                raise gemini.StudioError("ไม่มีเสียงผู้เล่าที่เก็บไว้")
+        f, text, voice, style = name(who, lines)
         if f.exists():
             f.touch()
+        elif CACHED:
+            raise gemini.StudioError(f"ไม่มีเสียงที่เก็บไว้ของ {who} {len(lines)} ท่อน")
         elif config.MOCK:
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "s16le", "-ar", "24000", "-ac", "1", "-i", "-", str(f)],
                            input=_mock_speech(text).tobytes(), check=True)
@@ -236,7 +273,24 @@ def speak(ep, narrator):
             b = gemini.speech(text, voice, style)
             f.with_suffix(".part").write_bytes(b)
             f.with_suffix(".part").replace(f)
-        parts, sure = cut(trim(read_wav(f)), [l["text"] for l in lines])
+        a = trim(read_wav(f))
+        parts, sure = cut(a, [l["text"] for l in lines])
+        try:                                    # ฟังเสียงจริงแล้วจับคู่กับบท แม่นกว่าเดาจากช่วงเงียบ
+            if config.MOCK:
+                raise RuntimeError("โหมดทดสอบ")
+            old = parts if sure else None
+            parts, cues, score = align.align(a, [l["text"] for l in lines])
+            sure = min(score) >= .25 and np.mean(score) >= .45
+            compare(who, lines, old, parts, cues, score)
+            if sure or CACHED:
+                for l, c in zip(lines, cues):
+                    l["cues"] = c
+                sure = True
+        except Exception as e:
+            if CACHED:
+                raise
+            if not config.MOCK:
+                print(f"  ::warning::จับคู่เสียงไม่ได้ ใช้วิธีเดิม: {e}", flush=True)
         if not sure and len(lines) > 1:         # ตัดไม่ลงตัว แบ่งครึ่งแล้วพากย์ใหม่
             print("  ตัดท่อนไม่ลงตัว แบ่งครึ่งแล้วพากย์ใหม่", flush=True)
             h = len(lines) // 2

@@ -5,7 +5,7 @@ import os
 import cv2
 import numpy as np
 from . import config, rig, sound
-from .media import read_wav, run, trim
+from .media import lead, read_wav, run, trim
 
 W, H, FPS = config.W, config.H, config.FPS
 GAP, HEAD, TAIL, CARD, OUTRO = .35, .45, .65, 3.4, 5.
@@ -243,7 +243,10 @@ def build(ep):
     part, parts = ep.get("part") or 1, ep.get("parts") or 1
     sounds = {}
     for l in (l for s in ep["shots"] for l in s["lines"]):
-        a = trim(read_wav(l["wav"]))
+        a = read_wav(l["wav"])
+        if l.get("cues"):
+            l["off"] = lead(a) / 48000
+        a = trim(a)
         sounds[l["wav"]] = a * (.12 / max(.01, float(np.sqrt((a ** 2).mean()))))   # ให้ทุกท่อนดังเท่ากัน
     speed, gap = 1., GAP
     if parts > 1:
@@ -260,7 +263,10 @@ def build(ep):
             voices.append((clock + t, a))
             if l["who"] != "narrator":
                 said.append((l["who"], t, a))
-            for c0, c1, txt in cues(l["text"], a):
+            end = len(a) / 48000
+            heard = [(min(end, max(0, (x - l["off"]) / speed)), min(end, max(0, (y - l["off"]) / speed)), p)
+                     for x, y, p in l["cues"]] if l.get("cues") else None
+            for c0, c1, txt in heard or cues(l["text"], a):
                 ev.append((t + c0, t + c1, "N" if l["who"] == "narrator" else "T", r"{\fad(90,70)}", txt))
                 marks.append(t + c1)
             t += len(a) / 48000 + gap

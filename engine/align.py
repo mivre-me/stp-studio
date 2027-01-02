@@ -1,0 +1,136 @@
+"""ฟังเสียงพากย์จริงแล้วจับคู่กับบท เพื่อให้ตัดท่อนถูกและซับขึ้นตรงคำพูด (ใช้ Whisper บนเครื่อง ไม่มีค่า AI)"""
+import os, re, threading
+import numpy as np
+
+MODEL = os.environ.get("STP_WHISPER", "large-v3-turbo")
+_lock, _model = threading.Lock(), []
+
+
+def hear(a, sr=48000):
+    """คืน [(ตัวอักษร, เริ่ม, จบ)] ตามที่ได้ยิน"""
+    with _lock:
+        if not _model:
+            from faster_whisper import WhisperModel
+            _model.append(WhisperModel(MODEL, device="cpu", compute_type="int8", cpu_threads=os.cpu_count() or 2))
+        x = a[:len(a) // 3 * 3].reshape(-1, 3).mean(1).astype(np.float32)        # 48k -> 16k
+        x = x * (.5 / max(.05, float(np.abs(x).max())))
+        segs, _ = _model[0].transcribe(x, language="th", word_timestamps=True, beam_size=5,
+                                       condition_on_previous_text=False, vad_filter=False)
+        out = []
+        for s in segs:
+            for w in s.words or []:
+                t = plain(w.word)
+                out += [(c, w.start + (w.end - w.start) * i / len(t), w.start + (w.end - w.start) * (i + 1) / len(t))
+                        for i, c in enumerate(t)]
+    return out
+
+
+def plain(t):
+    return re.sub(r"[^0-9a-z\u0e01-\u0e4e]", "", t.lower().translate(str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789")))
+
+
+def match(ref, got):
+    """จับคู่ตัวอักษรสองชุดให้ต่างกันน้อยที่สุด คืนตำแหน่งใน got ของแต่ละตัวใน ref (-1 ถ้าไม่เจอ)"""
+    n, m = len(ref), len(got)
+    prev, back = [j for j in range(m + 1)], []
+    for i in range(1, n + 1):
+        cur, b, c = [i], bytearray(m + 1), ref[i - 1]
+        b[0] = 1
+        for j in range(1, m + 1):
+            d = prev[j - 1] + (0 if c == got[j - 1] else 1.5)
+            u, l = prev[j] + 1, cur[j - 1] + 1
+            if d <= u and d <= l:
+                cur.append(d)
+            elif u <= l:
+                cur.append(u); b[j] = 1
+            else:
+                cur.append(l); b[j] = 2
+        back.append(b)
+        prev = cur
+    hit, i, j = [-1] * n, n, m
+    while i and j:
+        b = back[i - 1][j]
+        if b == 0:
+            i -= 1; j -= 1
+            if ref[i] == got[j]:
+                hit[i] = j
+        elif b == 1:
+            i -= 1
+        else:
+            j -= 1
+    i = 0                                       # ตรงกันแค่ตัวเดียวสองตัวถือว่าบังเอิญ
+    while i < n:
+        k = i
+        while k < n and hit[k] >= 0 and (k == i or hit[k] == hit[k - 1] + 1):
+            k += 1
+        if 0 < k - i < 3:
+            hit[i:k] = [-1] * (k - i)
+        i = max(k, i + 1)
+    return hit
+
+
+def silences(a, sr=48000):
+    w = sr // 100
+    e = np.sqrt((a[:len(a) // w * w].reshape(-1, w) ** 2).mean(1))
+    quiet, out, st = e < max(.004, np.percentile(e, 95) * .07), [], None
+    for i, q in enumerate(np.append(quiet, False)):
+        if q and st is None:
+            st = i
+        elif not q and st is not None:
+            if i - st >= 7:
+                out.append((st / 100, i / 100))
+            st = None
+    return out
+
+
+def align(a, texts, got=None, sr=48000):
+    """texts = บทของแต่ละท่อน คืน (ท่อนเสียง, ซับของแต่ละท่อน, คะแนนที่ตรงของแต่ละท่อน)"""
+    from .assemble import digits, phrases
+    total = len(a) / sr
+    subs = [phrases(digits(t)) for t in texts]
+    flat = [(n, p) for n, ps in enumerate(subs) for p in ps]
+    chars = [(k, c) for k, (_, p) in enumerate(flat) for c in plain(p)]
+    got = hear(a) if got is None else got
+    hit = match([c for _, c in chars], [g[0] for g in got])
+    # เวลาของทุกตัวอักษร: ตัวที่ได้ยินใช้เวลาจริง ที่เหลือเฉลี่ยระหว่างกัน
+    xs, ys = [-.5], [0.]
+    for i, j in enumerate(hit):
+        if j >= 0:
+            y = (got[j][1] + got[j][2]) / 2
+            if y > ys[-1]:
+                xs.append(i); ys.append(y)
+    xs.append(len(chars) - .5); ys.append(max(total, ys[-1]))
+    at = np.interp(np.arange(len(chars)), xs, ys)
+    sil = silences(a, sr)
+
+    first, last = {}, {}
+    for i, (k, _) in enumerate(chars):
+        first.setdefault(k, i); last[k] = i
+    edge = [(0., 0.)]                           # รอยต่อก่อนวรรค k = (เริ่มเงียบ, จบเงียบ)
+    for k in range(1, len(flat)):
+        p = at[last[k - 1]] if k - 1 in last else edge[-1][1]
+        q = at[first[k]] if k in first else p
+        new = flat[k][0] != flat[k - 1][0]
+        reach = .8 if new else .4
+        best = None
+        for s, e in sil:
+            far = max(0, s - q, p - e)
+            if far <= reach and e > edge[-1][1] + .05 and s > .05 and e < total - .05:
+                v = far - (1.2 if new else .6) * min(e - s, 1.)
+                if best is None or v < best[0]:
+                    best = (v, s, e)
+        edge.append(best[1:] if best else (max((p + q) / 2, edge[-1][1] + .05),) * 2)
+    edge.append((total, total))
+
+    parts, cues, score, k = [], [], [], 0
+    for n, ps in enumerate(subs):
+        k1 = k + len(ps)
+        t0 = 0. if n == 0 else sum(edge[k]) / 2
+        t1 = total if n == len(subs) - 1 else sum(edge[k1]) / 2
+        parts.append(a[int(t0 * sr):int(t1 * sr)])
+        beg = [max(0., edge[i][1] - .06 - t0) if i > k else 0. for i in range(k, k1)] + [t1 - t0]
+        cues.append([(round(x, 3), round(y, 3), p) for x, y, p in zip(beg, beg[1:], ps)])
+        mine = [hit[i] >= 0 for i, (q, _) in enumerate(chars) if k <= q < k1]
+        score.append(sum(mine) / max(1, len(mine)))
+        k = k1
+    return parts, cues, score

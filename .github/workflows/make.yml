@@ -69,6 +69,9 @@ jobs:
           path: voice-cache
           key: voice-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: voice-${{ matrix.part }}-
+      - name: ตัวฟังเสียง
+        continue-on-error: true
+        run: pip install -q faster-whisper
       - name: พากย์เสียง
         run: python -m engine.main speak
       - uses: actions/cache/save@v4
