@@ -152,6 +152,7 @@ def trim(a, sr=48000):
 
 PAUSE = "\n\n<long pause>\n\n"
 TAKE = 700                       # ตัวอักษรต่อการเรียกเสียงหนึ่งครั้ง (Tier 1 เรียกได้ 100 ครั้งต่อวัน)
+PARTS = 9                        # ท่อนต่อครั้ง มากกว่านี้ AI ไม่รับคำขอ
 CACHE = config.ROOT / "voice-cache"
 CACHED = os.environ.get("STP_CACHED") == "1"     # ใช้เฉพาะเสียงที่เคยพากย์แล้ว ไม่เรียก AI
 
@@ -245,7 +246,16 @@ def speak(ep, narrator):
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "s16le", "-ar", "24000", "-ac", "1", "-i", "-", str(f)],
                            input=_mock_speech(text).tobytes(), check=True)
         else:
-            b = gemini.speech(text, voice, style)
+            try:
+                b = gemini.speech(text, voice, style)
+            except gemini.StudioError as e:
+                if " 400 " not in str(e) or len(lines) == 1:
+                    raise
+                print("  คำขอยาวไป แบ่งครึ่งแล้วพากย์ใหม่", flush=True)
+                h = len(lines) // 2
+                record(who, lines[:h])
+                record(who, lines[h:])
+                return
             f.with_suffix(".part").write_bytes(b)
             f.with_suffix(".part").replace(f)
         a = trim(read_wav(f))
@@ -281,7 +291,7 @@ def speak(ep, narrator):
     for who, lines in byvoice.items():
         take = []
         for l in lines:
-            if take and sum(len(x["text"]) for x in take) + len(l["text"]) > TAKE:
+            if take and (len(take) == PARTS or sum(len(x["text"]) for x in take) + len(l["text"]) > TAKE):
                 jobs.append((who, take))
                 take = []
             take.append(l)
