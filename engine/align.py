@@ -51,20 +51,9 @@ def best(a, texts):
                 r, got = r2, g2
             if min(r[2]) >= .55:
                 break
-    t, sil = 0., silences(a)
-    for p, cs in zip(r[0], r[1]):               # วรรคที่ยาวผิดปกติ: มีคำแทรกหรือเงียบ
-        for u, v, q in cs:
-            hush = sum(max(0, min(v + t, e) - max(u + t, b)) for b, e in sil)
-            if v - u - hush > 2 + len(plain(q)) * .11 or v - u > 2.6 + len(plain(q)) * .12 or v - u < len(plain(q)) * .035:
-                w = [(c, x) for c, x, _ in got if t + u - .2 <= x < t + v]
-                print(f"  ? {v - u:.1f} วิ (เงียบ {hush:.1f}) บท: {q!r} ได้ยิน: " + " ".join(f"{x - t - u:.1f}:" + "".join(c for c, y in w if x <= y < x + 1) for x in np.arange(t + u, t + v, 1.)), flush=True)
-        t += len(p) / 48000
-    t = 0.
-    for p, x, sc in zip(r[0], texts, r[2]):
-        u = t + len(p) / 48000
+    for x, sc in zip(texts, r[2]):
         if sc < .55:
-            print(f"  ! {sc:.0%} {u - t:.1f} วิ บท: {x[:70]!r} ได้ยิน: {''.join(c for c, q, _ in got if t <= q < u)[:90]!r}", flush=True)
-        t = u
+            print(f"  ! {sc:.0%} ฟังไม่ชัด: {x[:70]!r}", flush=True)
     return r
 
 
@@ -178,6 +167,18 @@ def align(a, texts, got=None, sr=48000):
         k1 = k + len(ps)
         t0 = 0. if n == 0 else sum(edge[k]) / 2
         t1 = total if n == len(subs) - 1 else sum(edge[k1]) / 2
+        # ตัดลมเปล่าหัวท้ายท่อน: เริ่มตรงเสียงก้อนที่มีคำแรก จบหลังเสียงก้อนที่มีคำสุดท้าย
+        ids = [i for q in range(k, k1) if q in first for i in range(first[q], last[q] + 1)]
+        if ids:
+            head = next((i for i in ids if hit[i] >= 0), None)
+            tail = next((i for i in reversed(ids) if hit[i] >= 0), None)
+            if head is not None and head - ids[0] < 4:
+                say = got[hit[head]][1] - (head - ids[0]) * .07
+                t0 = max([t0] + [e - .1 for s, e in sil if t0 < e <= say + .12])
+            if tail is not None and ids[-1] - tail < 4:
+                say = got[hit[tail]][2] + (ids[-1] - tail) * .07
+                t1 = min([t1] + [s + .2 for s, e in sil if say - .05 <= s < t1 - .2])
+            t1 = max(t1, t0 + .3)
         parts.append(a[int(t0 * sr):int(t1 * sr)])
         beg = [max(0., edge[i][1] - .06 - t0) if i > k else 0. for i in range(k, k1)] + [t1 - t0]
         cues.append([(round(x, 3), round(y, 3), p) for x, y, p in zip(beg, beg[1:], ps)])

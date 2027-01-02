@@ -41,6 +41,7 @@ jobs:
           key: voice-${{ matrix.part }}-resync
           restore-keys: voice-${{ matrix.part }}-
       - name: จับคู่เสียงกับบท
+        shell: bash
         run: python -m engine.main speak | tee speak.txt && python -c "print('::notice title=ผลตรวจ::' + '%0A'.join(open('speak.txt').read().splitlines()))"
       - name: ตัดต่อ
         if: inputs.build == 'yes'
