@@ -45,3 +45,7 @@ jobs:
       - name: ตัดต่อ
         if: inputs.build == 'yes'
         run: python -m engine.main build
+      - name: ตรวจซับกับคลิปจริง
+        if: inputs.build == 'yes'
+        continue-on-error: true
+        run: python -m engine.align | tee check.txt && python -c "print('::notice title=ผลตรวจคลิป::' + '%0A'.join(open('check.txt').read().splitlines()))"

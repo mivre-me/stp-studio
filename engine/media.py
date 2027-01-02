@@ -280,7 +280,8 @@ def speak(ep, narrator):
                 raise RuntimeError("โหมดทดสอบ")
             old = parts if sure else None
             parts, cues, score = align.best(a, [l["text"] for l in lines])
-            sure = min(score) >= .25 and np.mean(score) >= .45
+            size = [len(l["text"]) for l in lines]      # คำสั้นมากฟังพลาดได้ ไม่นับ
+            sure = all(x >= .25 or n < 14 for x, n in zip(score, size)) and np.average(score, weights=size) >= .45
             compare(who, lines, old, parts, cues, score)
             if sure or CACHED:
                 for l, c in zip(lines, cues):

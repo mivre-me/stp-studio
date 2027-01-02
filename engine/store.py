@@ -36,7 +36,7 @@ def index():
     return json.loads(f.read_text("utf-8")) if f.exists() else []
 
 
-def change(edit, tries=6):
+def change(edit, tries=14):
     """แก้ data แล้ว push ทับแบบปลอดภัย ถ้ามีงานอื่น push ตัดหน้าจะดึงใหม่แล้วแก้ซ้ำ"""
     for n in range(tries):
         old = pull()
@@ -57,7 +57,7 @@ def change(edit, tries=6):
         if p.returncode == 0:
             return
         print("มีงานอื่นบันทึกพร้อมกัน ลองใหม่")
-        time.sleep(3 + n * 3)
+        time.sleep(3 + n * 3 + os.getpid() % 7)
     raise RuntimeError("บันทึกรายการคลิปไม่สำเร็จ")
 
 

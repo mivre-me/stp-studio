@@ -169,3 +169,26 @@ def align(a, texts, got=None, sr=48000):
         score.append(sum(mine) / max(1, len(mine)))
         k = k1
     return parts, cues, score
+
+
+def check():
+    """ฟังคลิปที่เสร็จแล้วทั้งเพลงและเสียงประกอบ เทียบกับเวลาที่ซับขึ้นจริง"""
+    import json
+    from . import config
+    from .media import read_wav
+    shown = json.loads((config.WORK / "cues.json").read_text("utf-8"))
+    got = hear_again(read_wav(config.WORK / "full.mp4"), 20.)
+    chars = [(k, n, c) for k, (_, t) in enumerate(shown) for n, c in enumerate(plain(t))]
+    hit = match([c for *_, c in chars], [g[0] for g in got])
+    late = {}
+    for (k, n, _), j in zip(chars, hit):
+        if j >= 0 and n < 3 and k not in late:
+            late[k] = shown[k][0] - got[j][1]
+    d = np.array(list(late.values()))
+    print(f"ตรวจคลิปเสร็จแล้ว: เทียบได้ {len(d)}/{len(shown)} วรรค คลาดกลาง {np.median(np.abs(d)):.2f} วิ 95% ไม่เกิน {np.percentile(np.abs(d), 95):.2f} วิ เกิน 1 วิ {int((np.abs(d) > 1).sum())} วรรค")
+    for k, x in sorted(late.items(), key=lambda v: -abs(v[1]))[:6]:
+        print(f"  {shown[k][0]:.1f} วิ ต่าง {x:+.2f}: {shown[k][1]}")
+
+
+if __name__ == "__main__":
+    check()

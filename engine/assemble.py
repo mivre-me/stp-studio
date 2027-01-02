@@ -1,5 +1,5 @@
 """ตัดต่อ: กล้องเคลื่อน เปลี่ยนระยะตามคำพูด ซับไทย การ์ดชื่อเรื่อง"""
-import re, subprocess
+import json, re, subprocess
 from concurrent.futures import ProcessPoolExecutor
 import os
 import cv2
@@ -241,7 +241,7 @@ def build(ep):
     cl.mkdir(parents=True, exist_ok=True)
     jobs, voices, fx, mutes, clock = [], [], [], [], 0.
     part, parts = ep.get("part") or 1, ep.get("parts") or 1
-    sounds = {}
+    sounds, shown = {}, []
     for l in (l for s in ep["shots"] for l in s["lines"]):
         a = read_wav(l["wav"])
         if l.get("cues"):
@@ -269,6 +269,7 @@ def build(ep):
             for c0, c1, txt in heard or cues(l["text"], a):
                 ev.append((t + c0, t + c1, "N" if l["who"] == "narrator" else "T", r"{\fad(90,70)}", txt))
                 marks.append(t + c1)
+                shown.append((clock + t + c0, txt))
             t += len(a) / 48000 + gap
         frames = round((t - gap + TAIL) * FPS)
         dur = frames / FPS
@@ -306,6 +307,7 @@ def build(ep):
                          sub=sub, seed=98, blur=True))
         fx.append((clock + .1, "boom"))
         clock += OUTRO
+    (config.WORK / "cues.json").write_text(json.dumps(shown, ensure_ascii=False), "utf-8")
     with ProcessPoolExecutor(max(1, (os.cpu_count() or 2) // 2 + 1)) as ex:
         total = sum(ex.map(render, jobs)) / FPS
     (cl / "list.txt").write_text("".join(f"file '{j['out']}'\n" for j in jobs))
