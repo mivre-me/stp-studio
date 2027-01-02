@@ -159,12 +159,14 @@ def align(a, texts, got=None, sr=48000):
     for k in range(1, len(flat)):
         p = at[last[k - 1]] if k - 1 in last else edge[-1][1]
         q = at[first[k]] if k in first else p
+        mid = lambda i, z: at[(first[i] + last[i]) // 2] if i in first else z
+        lo, hi = mid(k - 1, p), mid(k, q)       # ช่วงเงียบต้องอยู่ระหว่างกลางวรรคก่อนกับกลางวรรคนี้
         new = flat[k][0] != flat[k - 1][0]
         reach = .8 if new else .4
         best = None
         for s, e in sil:
             far = max(0, s - q, p - e)
-            if far <= reach and e > edge[-1][1] + .05 and s > .05 and e < total - .05:
+            if far <= reach and s < hi and e > lo and e > edge[-1][1] + .05 and s > .05 and e < total - .05:
                 v = far - (1.2 if new else .6) * min(e - s, 1.)
                 if best is None or v < best[0]:
                     best = (v, s, e)
