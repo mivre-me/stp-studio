@@ -51,6 +51,14 @@ def best(a, texts):
                 r, got = r2, g2
             if min(r[2]) >= .55:
                 break
+    t, sil = 0., silences(a)
+    for p, cs in zip(r[0], r[1]):               # วรรคที่ยาวผิดปกติ: มีคำแทรกหรือเงียบ
+        for u, v, q in cs:
+            hush = sum(max(0, min(v + t, e) - max(u + t, b)) for b, e in sil)
+            if v - u - hush > 2 + len(plain(q)) * .11:
+                w = [(c, x) for c, x, _ in got if t + u - .2 <= x < t + v]
+                print(f"  ? {v - u:.1f} วิ (เงียบ {hush:.1f}) บท: {q!r} ได้ยิน: " + " ".join(f"{x - t - u:.1f}:" + "".join(c for c, y in w if x <= y < x + 1) for x in np.arange(t + u, t + v, 1.)), flush=True)
+        t += len(p) / 48000
     t = 0.
     for p, x, sc in zip(r[0], texts, r[2]):
         u = t + len(p) / 48000
