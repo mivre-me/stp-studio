@@ -55,7 +55,7 @@ def best(a, texts):
     for p, cs in zip(r[0], r[1]):               # วรรคที่ยาวผิดปกติ: มีคำแทรกหรือเงียบ
         for u, v, q in cs:
             hush = sum(max(0, min(v + t, e) - max(u + t, b)) for b, e in sil)
-            if v - u - hush > 2 + len(plain(q)) * .11:
+            if v - u - hush > 2 + len(plain(q)) * .11 or v - u > 2.6 + len(plain(q)) * .12 or v - u < len(plain(q)) * .035:
                 w = [(c, x) for c, x, _ in got if t + u - .2 <= x < t + v]
                 print(f"  ? {v - u:.1f} วิ (เงียบ {hush:.1f}) บท: {q!r} ได้ยิน: " + " ".join(f"{x - t - u:.1f}:" + "".join(c for c, y in w if x <= y < x + 1) for x in np.arange(t + u, t + v, 1.)), flush=True)
         t += len(p) / 48000
@@ -143,8 +143,14 @@ def align(a, texts, got=None, sr=48000):
             if y > ys[-1]:
                 xs.append(i); ys.append(y)
     xs.append(len(chars) - .5); ys.append(max(total, ys[-1]))
-    at = np.interp(np.arange(len(chars)), xs, ys)
     sil = silences(a, sr)
+    tt, vv = [0.], [0.]                         # นาฬิกาที่เดินเฉพาะตอนมีเสียงพูด ตัวที่ฟังไม่ออกจะได้ไม่ไปตกในช่วงเงียบ
+    for s, e in sil:
+        for x, k in ((s, 1.), (e, .02)):
+            if x > tt[-1]:
+                vv.append(vv[-1] + (x - tt[-1]) * k); tt.append(x)
+    vv.append(vv[-1] + max(.01, total - tt[-1])); tt.append(max(total, tt[-1] + .01))
+    at = np.interp(np.interp(np.arange(len(chars)), xs, np.interp(ys, tt, vv)), vv, tt)
 
     first, last = {}, {}
     for i, (k, _) in enumerate(chars):
@@ -195,7 +201,8 @@ def check():
     d = np.array(list(late.values()))
     print(f"ตรวจคลิปเสร็จแล้ว: เทียบได้ {len(d)}/{len(shown)} วรรค คลาดกลาง {np.median(np.abs(d)):.2f} วิ 95% ไม่เกิน {np.percentile(np.abs(d), 95):.2f} วิ เกิน 1 วิ {int((np.abs(d) > 1).sum())} วรรค")
     for k, x in sorted(late.items(), key=lambda v: -abs(v[1]))[:6]:
-        print(f"  {shown[k][0]:.1f} วิ ต่าง {x:+.2f}: {shown[k][1]}")
+        h = shown[k][0] - x
+        print(f"  {shown[k][0]:.1f} วิ ต่าง {x:+.2f}: {shown[k][1]} | ได้ยินตอน {h:.1f}: {''.join(c for c, p, _ in got if h - .1 <= p < h + 2.5)}")
 
 
 if __name__ == "__main__":
