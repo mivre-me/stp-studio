@@ -3,7 +3,7 @@ import json, os, shutil, subprocess, time
 from . import config
 
 DATA = config.ROOT / "data"
-KEEP = 12                       # เก็บตัวอย่างไว้กี่คลิปล่าสุด
+KEEP = 40                       # เก็บตัวอย่างไว้กี่คลิปล่าสุด
 
 
 def git(*a, cwd=None, check=True):
