@@ -279,7 +279,7 @@ def speak(ep, narrator):
             if config.MOCK:
                 raise RuntimeError("โหมดทดสอบ")
             old = parts if sure else None
-            parts, cues, score = align.align(a, [l["text"] for l in lines])
+            parts, cues, score = align.best(a, [l["text"] for l in lines])
             sure = min(score) >= .25 and np.mean(score) >= .45
             compare(who, lines, old, parts, cues, score)
             if sure or CACHED:

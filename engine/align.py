@@ -25,6 +25,41 @@ def hear(a, sr=48000):
     return out
 
 
+def hear_again(a, size=14., sr=48000):
+    """ฟังทีละช่วงสั้นที่ตัดตรงความเงียบ ใช้เมื่อฟังยาวแล้วข้ามบางประโยค"""
+    total, cuts = len(a) / sr, [0.]
+    for s, e in silences(a, sr):
+        if (s + e) / 2 - cuts[-1] >= size * .5 and e - s > .25:
+            cuts.append((s + e) / 2)
+    cuts.append(total)
+    out = []
+    for x, y in zip(cuts, cuts[1:]):
+        if y - x > .3:
+            out += [(c, p + x, q + x) for c, p, q in hear(a[int(x * sr):int(y * sr)])]
+    return out
+
+
+def best(a, texts):
+    """align แล้วถ้ามีท่อนที่ฟังไม่ออก ลองฟังใหม่ทีละช่วง เลือกรอบที่ตรงบทกว่า"""
+    got = hear(a)
+    r = align(a, texts, got)
+    if min(r[2]) < .55:
+        for size in (14., 7.):
+            g2 = hear_again(a, size)
+            r2 = align(a, texts, g2)
+            if min(r2[2]) + np.mean(r2[2]) > min(r[2]) + np.mean(r[2]):
+                r, got = r2, g2
+            if min(r[2]) >= .55:
+                break
+    t = 0.
+    for p, x, sc in zip(r[0], texts, r[2]):
+        u = t + len(p) / 48000
+        if sc < .55:
+            print(f"  ! {sc:.0%} {u - t:.1f} วิ บท: {x[:70]!r} ได้ยิน: {''.join(c for c, q, _ in got if t <= q < u)[:90]!r}", flush=True)
+        t = u
+    return r
+
+
 def plain(t):
     return re.sub(r"[^0-9a-z\u0e01-\u0e4e]", "", t.lower().translate(str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789")))
 
